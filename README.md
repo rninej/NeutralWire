@@ -87,6 +87,17 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full list.
 
 Ideas and plans for 2027 are in [ROADMAP.md](ROADMAP.md).
 
+## Contributors
+
+- [@Poda204](https://github.com/Poda204) added [bot detection tests](https://github.com/rninej/NeutralWire/pull/16),
+  [same-origin checks for visit counts](https://github.com/rninej/NeutralWire/pull/17),
+  [Stats and Privacy links in the footer](https://github.com/rninej/NeutralWire/pull/18),
+  the [API reference](https://github.com/rninej/NeutralWire/pull/19),
+  [troubleshooting tips](https://github.com/rninej/NeutralWire/pull/20) and
+  the [Arabic quick start](https://github.com/rninej/NeutralWire/pull/21).
+- [@Song-d-s](https://github.com/Song-d-s) wrote the [Korean quick start](https://github.com/rninej/NeutralWire/pull/46).
+- [@MalcolmChen97](https://github.com/MalcolmChen97) wrote the [Simplified Chinese quick start](https://github.com/rninej/NeutralWire/pull/47).
+
 ## Project docs
 
 - [docs/API.md](docs/API.md) — public read endpoints and RSS feed reference.
