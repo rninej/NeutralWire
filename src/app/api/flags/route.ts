@@ -235,14 +235,14 @@ async function GET$() {
   // ── CDN cache (Fluid CPU) ──
   // The memo above already dedupes Firebase reads per warm instance;
   // this header lets the Vercel edge cache serve the (rarely-changing)
-  // flag payload for 60s WITHOUT invoking the function at all, and serve
-  // it stale for up to 2 min while one background revalidation runs.
-  // The value the user actually SEES still comes from the page's SSR
-  // (page.tsx reads Firebase directly, 5s memo) — so a flag flip from
-  // /debug is live on the next page load exactly as before; only this
-  // mount-time safety-net fetch can lag ≤60s, which it already could
-  // (the old 10s per-instance memo). The POST path is never cached —
-  // a flip still propagates to every warm instance's memo instantly.
+  // flag payload for 15 min WITHOUT invoking the function at all, and
+  // serve it stale for up to 1 h while one background revalidation runs.
+  // This matches the /home ISR window (15 min). The value the user
+  // actually SEES still comes from the page's SSR — so a flag flip from
+  // /debug lands within one ISR window, the same as before. This
+  // mount-time fetch is only a fallback for when a feed fetch starts
+  // before the next regeneration. The POST path is never cached — a flip
+  // still propagates to every warm instance's memo instantly.
   return NextResponse.json(
     {
       subtopicNav: navResult.status === 'fulfilled' ? navResult.value : 'cards',
@@ -264,7 +264,7 @@ async function GET$() {
     },
     {
       headers: {
-        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120',
+        'Cache-Control': 'public, s-maxage=900, stale-while-revalidate=3600',
       },
     },
   )
