@@ -59,7 +59,7 @@ let cachedServiceAccount: ServiceAccountKey | null | undefined
 function nodeBuiltin<T>(id: string): T | null {
   try {
     const proc = typeof process !== 'undefined' ? process : undefined
-    const loader = proc as unknown as { getBuiltinModule?: (id: string) => unknown } | undefined
+    const loader = proc as unknown as { getBuiltinModule?: (name: string) => unknown } | undefined
     return (loader?.getBuiltinModule?.(id) as T | undefined) ?? null
   } catch {
     return null
