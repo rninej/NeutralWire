@@ -3,6 +3,7 @@
 **See how left, centre and right outlets spin the same story — side by side.**
 
 Translations: [العربية](docs/README.ar.md) · [Deutsch](docs/README.de.md)
+Translations: [العربية](docs/README.ar.md) · [한국어](docs/README.ko.md) · [简体中文](docs/README.zh.md) · [Português](docs/README.pt.md)
 
 [![Live site](https://img.shields.io/badge/live-neutralwire.org-blue)](https://neutralwire.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -86,6 +87,17 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full list.
 3. Make a small, focused pull request. CI runs install, lint, typecheck and build.
 
 Ideas and plans for 2027 are in [ROADMAP.md](ROADMAP.md).
+
+## Contributors
+
+- [@Poda204](https://github.com/Poda204) added [bot detection tests](https://github.com/rninej/NeutralWire/pull/16),
+  [same-origin checks for visit counts](https://github.com/rninej/NeutralWire/pull/17),
+  [Stats and Privacy links in the footer](https://github.com/rninej/NeutralWire/pull/18),
+  the [API reference](https://github.com/rninej/NeutralWire/pull/19),
+  [troubleshooting tips](https://github.com/rninej/NeutralWire/pull/20) and
+  the [Arabic quick start](https://github.com/rninej/NeutralWire/pull/21).
+- [@Song-d-s](https://github.com/Song-d-s) wrote the [Korean quick start](https://github.com/rninej/NeutralWire/pull/46).
+- [@MalcolmChen97](https://github.com/MalcolmChen97) wrote the [Simplified Chinese quick start](https://github.com/rninej/NeutralWire/pull/47).
 
 ## Project docs
 

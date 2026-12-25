@@ -71,6 +71,13 @@ import {
 // everything else is served from the CDN cache. Google still gets a
 // fresh render daily; users see identical content.
 export const revalidate = 86400
+// On-demand ISR registration: Next.js treats a dynamic route WITHOUT
+// generateStaticParams as fully dynamic and ignores `revalidate`. Returning
+// an empty list prebuilds no story paths, but every story is then generated
+// on its first request and cached (served from the CDN on later visits).
+export function generateStaticParams() {
+  return []
+}
 // A cold story render may wait up to ~8s for the neutral summary's LLM
 // generation (see getStoryData) — 30s keeps Vercel from killing a slow
 // first render of an un-summarized story (ISR regens run inside it too).
@@ -91,7 +98,9 @@ const getStoryData = cache(
     // the legacy every-room scan only costs seconds + Firebase bytes for
     // ids that are already dead (the 616 GSC URLs Googlebot re-crawls as
     // 308s). See topic-lookup.ts for the safety argument.
-    const topic = await findTopicAnywhere(id, { fullScan: false })
+    // revalidate 86400: cacheable Firebase reads keep this ISR route static
+    // (a no-store fetch here made Next.js render every visit dynamically).
+    const topic = await findTopicAnywhere(id, { fullScan: false, revalidate: 86400 })
     if (!topic) return null
 
     // The REAL neutral summary ("The Big Picture / Why It Matters / …")
@@ -103,6 +112,7 @@ const getStoryData = cache(
     try {
       const stored = await firebaseRead<{ summary?: string }>(
         `summaries/${id}`,
+        { revalidate: 86400 },
       )
       if (stored?.summary && !isTemplateSummary(stored.summary)) {
         storedSummary = stored.summary
@@ -338,7 +348,7 @@ export default async function StoryPage({ params }: StoryProps) {
     // the signals and de-indexes them as "moved" (the Not-found report
     // empties); humans land on today's stories. Ids that never existed
     // anywhere keep the honest branded 404 below.
-    const room = await topicRoomPointer(id)
+    const room = await topicRoomPointer(id, 86400)
     if (room) permanentRedirect('/')
     notFound()
   }

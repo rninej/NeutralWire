@@ -18,47 +18,33 @@ import { normalizePopupMode, type PopupMode } from '@/lib/popup-mode'
  * serverless instance — one Firebase read per flag per 5s per instance,
  * no matter which variant is rendering).
  *
- * ── BUILD PHASE (why readFlagAtBuild exists) ──
- * `next build` prerenders the ISR /home shell. During static generation
- * Next.js FORBIDS `cache: 'no-store'` fetches — firebaseRead uses them
- * (correctly, for live freshness), and a no-store fetch in prerender
- * throws "Dynamic server usage" and silently demotes the whole route to
- * fully-dynamic (no ISR, full render per crawl — the exact burn this
- * module exists to prevent). So while NEXT_PHASE === phase-production-
- * build we read each flag with an explicit `cache: 'force-cache'` fetch
- * (allowed in prerender) — the REAL current values get baked into the
- * prerendered shell. On any failure the default is served, same as the
- * runtime catch. At runtime (Vercel serving) the normal firebaseRead +
- * 5s-memo path runs — /story/[id] proves Firebase reads inside ISR
- * regens work fine there.
+ * ── STATIC / ISR SAFETY ──
+ * `next build` prerenders the ISR /home shell and it regenerates every
+ * 15 minutes. A `cache: 'no-store'` fetch during static generation or ISR
+ * regeneration makes Next.js throw "Page changed from static to dynamic
+ * at runtime" (the production /home error). The ISR /home therefore calls
+ * `readHomeFlags({ revalidate: 900 })` so each flag is read through
+ * firebaseRead's cacheable fetch (authenticated, still reads the real
+ * Firebase values). The force-dynamic '/' deep-link handler calls
+ * `readHomeFlags()` without options and keeps its live no-store reads.
  */
 
-const DB_URL =
-  process.env.FB_DB_URL ||
-  'https://neutralwire-aaedf-default-rtdb.europe-west1.firebasedatabase.app'
-
-const IS_BUILD = process.env.NEXT_PHASE === 'phase-production-build'
-
-async function readFlagAtBuild<T>(path: string): Promise<T | null> {
-  // cache: 'force-cache' keeps the fetch legal inside static generation;
-  // the value lands in the build-time data cache AND in the prerender.
+/**
+ * One flag read. With `revalidate` set (the ISR /home shell) firebaseRead
+ * uses a cacheable fetch so the route stays static/ISR — a no-store fetch
+ * during ISR regeneration is what threw "Page changed from static to
+ * dynamic at runtime /home". Without it (the force-dynamic '/' deep-link
+ * handler) the read stays live, same as before.
+ */
+async function readFlag<T>(
+  path: string,
+  revalidate?: number,
+): Promise<T | null> {
   try {
-    const res = await fetch(`${DB_URL}/${path}.json`, {
-      cache: 'force-cache',
-      signal: AbortSignal.timeout(6000),
-    })
-    if (!res.ok) return null
-    return (await res.json()) as T
-  } catch {
-    return null
-  }
-}
-
-/** One read for one flag, through the right path for the current phase. */
-async function readFlag<T>(path: string): Promise<T | null> {
-  if (IS_BUILD) return readFlagAtBuild<T>(path)
-  try {
-    return await firebaseRead<T>(path)
+    return await firebaseRead<T>(
+      path,
+      revalidate !== undefined ? { revalidate } : undefined,
+    )
   } catch {
     return null
   }
@@ -82,12 +68,12 @@ export const NAV_MODES: SubtopicNavMode[] = [
 let navFlagMemo: { value: SubtopicNavMode; ts: number } | null = null
 const NAV_FLAG_TTL_MS = 5 * 1000
 
-export async function getSubtopicNav(): Promise<SubtopicNavMode> {
+export async function getSubtopicNav(revalidate?: number): Promise<SubtopicNavMode> {
   if (navFlagMemo && Date.now() - navFlagMemo.ts < NAV_FLAG_TTL_MS) {
     return navFlagMemo.value
   }
   try {
-    const stored = await readFlag<string>('featureFlags/subtopicNav')
+    const stored = await readFlag<string>('featureFlags/subtopicNav', revalidate)
     const value = NAV_MODES.includes(stored as SubtopicNavMode)
       ? (stored as SubtopicNavMode)
       : 'cards'
@@ -102,12 +88,12 @@ export async function getSubtopicNav(): Promise<SubtopicNavMode> {
 let popupFlagMemo: { value: PopupMode; ts: number } | null = null
 const POPUP_FLAG_TTL_MS = 5 * 1000
 
-export async function getPopupSystem(): Promise<PopupMode> {
+export async function getPopupSystem(revalidate?: number): Promise<PopupMode> {
   if (popupFlagMemo && Date.now() - popupFlagMemo.ts < POPUP_FLAG_TTL_MS) {
     return popupFlagMemo.value
   }
   try {
-    const stored = await readFlag<string>('featureFlags/popupSystem')
+    const stored = await readFlag<string>('featureFlags/popupSystem', revalidate)
     const value = normalizePopupMode(stored)
     popupFlagMemo = { value, ts: Date.now() }
     return value
@@ -120,12 +106,12 @@ export async function getPopupSystem(): Promise<PopupMode> {
 let videoFlagMemo: { value: boolean; ts: number } | null = null
 const VIDEO_FLAG_TTL_MS = 5 * 1000
 
-export async function getVideoWatch(): Promise<boolean> {
+export async function getVideoWatch(revalidate?: number): Promise<boolean> {
   if (videoFlagMemo && Date.now() - videoFlagMemo.ts < VIDEO_FLAG_TTL_MS) {
     return videoFlagMemo.value
   }
   try {
-    const stored = await readFlag<boolean | string>('featureFlags/videoWatch')
+    const stored = await readFlag<boolean | string>('featureFlags/videoWatch', revalidate)
     const value = !(stored === false || stored === 'false')
     videoFlagMemo = { value, ts: Date.now() }
     return value
@@ -137,12 +123,12 @@ export async function getVideoWatch(): Promise<boolean> {
 // ── Server-rendered videoPreview flag (experimental top-story preview) ──
 let videoPreviewFlagMemo: { value: boolean; ts: number } | null = null
 
-export async function getVideoPreview(): Promise<boolean> {
+export async function getVideoPreview(revalidate?: number): Promise<boolean> {
   if (videoPreviewFlagMemo && Date.now() - videoPreviewFlagMemo.ts < 5 * 1000) {
     return videoPreviewFlagMemo.value
   }
   try {
-    const stored = await readFlag<boolean | string>('featureFlags/videoPreview')
+    const stored = await readFlag<boolean | string>('featureFlags/videoPreview', revalidate)
     const value = stored === true || stored === 'true'
     videoPreviewFlagMemo = { value, ts: Date.now() }
     return value
@@ -155,12 +141,12 @@ export async function getVideoPreview(): Promise<boolean> {
 let meshRelayFlagMemo: { value: boolean; ts: number } | null = null
 let userCronFlagMemo: { value: boolean; ts: number } | null = null
 
-export async function getMeshRelay(): Promise<boolean> {
+export async function getMeshRelay(revalidate?: number): Promise<boolean> {
   if (meshRelayFlagMemo && Date.now() - meshRelayFlagMemo.ts < 5 * 1000) {
     return meshRelayFlagMemo.value
   }
   try {
-    const stored = await readFlag<boolean | string>('featureFlags/meshRelay')
+    const stored = await readFlag<boolean | string>('featureFlags/meshRelay', revalidate)
     const value = !(stored === false || stored === 'false')
     meshRelayFlagMemo = { value, ts: Date.now() }
     return value
@@ -169,12 +155,12 @@ export async function getMeshRelay(): Promise<boolean> {
   }
 }
 
-export async function getUserCron(): Promise<boolean> {
+export async function getUserCron(revalidate?: number): Promise<boolean> {
   if (userCronFlagMemo && Date.now() - userCronFlagMemo.ts < 5 * 1000) {
     return userCronFlagMemo.value
   }
   try {
-    const stored = await readFlag<boolean | string>('featureFlags/userCron')
+    const stored = await readFlag<boolean | string>('featureFlags/userCron', revalidate)
     const value = !(stored === false || stored === 'false')
     userCronFlagMemo = { value, ts: Date.now() }
     return value
@@ -186,12 +172,12 @@ export async function getUserCron(): Promise<boolean> {
 // ── Server-rendered notification raise-fix flag ──
 let notifRaiseFixFlagMemo: { value: boolean; ts: number } | null = null
 
-export async function getNotifRaiseFix(): Promise<boolean> {
+export async function getNotifRaiseFix(revalidate?: number): Promise<boolean> {
   if (notifRaiseFixFlagMemo && Date.now() - notifRaiseFixFlagMemo.ts < 5 * 1000) {
     return notifRaiseFixFlagMemo.value
   }
   try {
-    const stored = await readFlag<boolean | string>('featureFlags/notifRaiseFix')
+    const stored = await readFlag<boolean | string>('featureFlags/notifRaiseFix', revalidate)
     const value = !(stored === false || stored === 'false')
     notifRaiseFixFlagMemo = { value, ts: Date.now() }
     return value
@@ -203,12 +189,12 @@ export async function getNotifRaiseFix(): Promise<boolean> {
 // ── Server-rendered Interest Engine v2 flag (smartPersonalization) ──
 let smartPersonalizationFlagMemo: { value: boolean; ts: number } | null = null
 
-export async function getSmartPersonalization(): Promise<boolean> {
+export async function getSmartPersonalization(revalidate?: number): Promise<boolean> {
   if (smartPersonalizationFlagMemo && Date.now() - smartPersonalizationFlagMemo.ts < 5 * 1000) {
     return smartPersonalizationFlagMemo.value
   }
   try {
-    const stored = await readFlag<boolean | string>('featureFlags/smartPersonalization')
+    const stored = await readFlag<boolean | string>('featureFlags/smartPersonalization', revalidate)
     const value = !(stored === false || stored === 'false')
     smartPersonalizationFlagMemo = { value, ts: Date.now() }
     return value
@@ -218,7 +204,8 @@ export async function getSmartPersonalization(): Promise<boolean> {
 }
 
 /** One call: every flag the home shell needs, in one object. */
-export async function readHomeFlags() {
+export async function readHomeFlags(opts?: { revalidate?: number }) {
+  const r = opts?.revalidate
   const [
     initialSubtopicNav,
     popupSystem,
@@ -229,14 +216,14 @@ export async function readHomeFlags() {
     notifRaiseFix,
     smartPersonalization,
   ] = await Promise.all([
-    getSubtopicNav(),
-    getPopupSystem(),
-    getVideoWatch(),
-    getVideoPreview(),
-    getMeshRelay(),
-    getUserCron(),
-    getNotifRaiseFix(),
-    getSmartPersonalization(),
+    getSubtopicNav(r),
+    getPopupSystem(r),
+    getVideoWatch(r),
+    getVideoPreview(r),
+    getMeshRelay(r),
+    getUserCron(r),
+    getNotifRaiseFix(r),
+    getSmartPersonalization(r),
   ])
   return {
     initialSubtopicNav,

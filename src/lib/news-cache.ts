@@ -146,8 +146,12 @@ export function cachePath(category: Category, country: string = ''): string {
 export async function readCachedNews(
   category: Category,
   country: string = '',
+  opts?: { revalidate?: number },
 ): Promise<CategoryCachePayload | null> {
-  const payload = await firebaseRead<CategoryCachePayload>(cachePath(category, country))
+  const payload = await firebaseRead<CategoryCachePayload>(
+    cachePath(category, country),
+    opts,
+  )
   if (!payload || !Array.isArray(payload.topics)) return null
   payload.topics = payload.topics.map((t) => {
     if (!t || typeof t !== 'object') return t

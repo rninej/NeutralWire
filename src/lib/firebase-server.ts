@@ -156,7 +156,11 @@ async function mintAccessToken(sa: ServiceAccountKey): Promise<string | null> {
           grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
           assertion,
         }).toString(),
-        cache: 'no-store',
+        // No explicit `cache: 'no-store'` here. This token request runs inside
+        // every authenticated firebaseRead, including the ISR reads for /home,
+        // /stats and /story/[id]. An explicit no-store fetch marks the whole
+        // route dynamic in a real build with Firebase credentials. A POST is
+        // never cached by Next.js anyway, so omitting the option is safe.
       }),
       8000,
     )
@@ -314,16 +318,34 @@ async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
  * mutation (readCachedNews's idempotent imageUrl normalization) is
  * reviewed and safe. Mutate-then-return callers should clone first.
  */
-export async function firebaseRead<T = unknown>(path: string): Promise<T | null> {
-  const inflight = IN_FLIGHT.get(path)
+export interface FirebaseReadOptions {
+  /**
+   * Opt this read into Next.js fetch caching for N seconds. When set, the
+   * read no longer sends `cache: 'no-store'`, so it is legal inside static
+   * generation and ISR (a no-store fetch there makes Next.js throw "Page
+   * changed from static to dynamic at runtime"). Leave unset for live
+   * request-time reads (the default behaviour is unchanged).
+   */
+  revalidate?: number
+}
+
+export async function firebaseRead<T = unknown>(
+  path: string,
+  opts?: FirebaseReadOptions,
+): Promise<T | null> {
+  const key = opts?.revalidate !== undefined ? `${path}|r${opts.revalidate}` : path
+  const inflight = IN_FLIGHT.get(key)
   if (inflight) return inflight as Promise<T | null>
 
-  const p = doFirebaseRead<T>(path).finally(() => IN_FLIGHT.delete(path))
-  IN_FLIGHT.set(path, p)
+  const p = doFirebaseRead<T>(path, opts).finally(() => IN_FLIGHT.delete(key))
+  IN_FLIGHT.set(key, p)
   return p
 }
 
-async function doFirebaseRead<T = unknown>(path: string): Promise<T | null> {
+async function doFirebaseRead<T = unknown>(
+  path: string,
+  opts?: FirebaseReadOptions,
+): Promise<T | null> {
   const url = `${DB_URL}/${path}.json`
   try {
     const cached = ETAG_CACHE.get(path)
@@ -338,13 +360,13 @@ async function doFirebaseRead<T = unknown>(path: string): Promise<T | null> {
       headers['X-Firebase-ETag'] = 'true'
     }
 
-    const res = await withTimeout(
-      fetch(url, {
-        cache: 'no-store',
-        headers,
-      }),
-      FETCH_TIMEOUT_MS,
-    )
+    const init: RequestInit & { next?: { revalidate: number } } = { headers }
+    if (opts?.revalidate !== undefined) {
+      init.next = { revalidate: opts.revalidate }
+    } else {
+      init.cache = 'no-store'
+    }
+    const res = await withTimeout(fetch(url, init), FETCH_TIMEOUT_MS)
 
     // ── 304: data unchanged since our last read → serve from memory ──
     if (res.status === 304 && cached) {
@@ -393,16 +415,21 @@ async function doFirebaseRead<T = unknown>(path: string): Promise<T | null> {
  * ONLY used by the search-index backfill (rare, user-initiated). The
  * archive-batch endpoint deliberately does NOT use it.
  */
-export async function firebaseReadShallow(path: string): Promise<string[]> {
+export async function firebaseReadShallow(
+  path: string,
+  opts?: FirebaseReadOptions,
+): Promise<string[]> {
   const url = `${DB_URL}/${path}.json?shallow=true`
   try {
-    const res = await withTimeout(
-      fetch(url, {
-        cache: 'no-store',
-        headers: { Accept: 'application/json', ...(await getFirebaseAuthHeaders()) },
-      }),
-      FETCH_TIMEOUT_MS,
-    )
+    const init: RequestInit & { next?: { revalidate: number } } = {
+      headers: { Accept: 'application/json', ...(await getFirebaseAuthHeaders()) },
+    }
+    if (opts?.revalidate !== undefined) {
+      init.next = { revalidate: opts.revalidate }
+    } else {
+      init.cache = 'no-store'
+    }
+    const res = await withTimeout(fetch(url, init), FETCH_TIMEOUT_MS)
     if (!res.ok) return []
     const text = await res.text()
     const bytes = text ? new Blob([text]).size : 0
@@ -448,8 +475,9 @@ export async function firebaseWrite<T = unknown>(
 }
 
 /**
- * Patch (shallow merge) a node at the given path. Invalidates the ETag
- * cache entry (merged value unknown locally).
+ * Patch (shallow merge) a node at the given path with the given JSON value.
+ *
+ * Invalidates the ETag cache entry (merged value unknown locally).
  */
 export async function firebasePatch(
   path: string,

@@ -54,9 +54,12 @@ const TOPIC_INDEX = 'topicIndex'
  * Which live room holds this topic? ONE ~30-byte read.
  * Returns null for unknown/pre-index topics (caller falls back).
  */
-async function roomForTopic(topicId: string): Promise<string | null> {
+async function roomForTopic(topicId: string, revalidate?: number): Promise<string | null> {
   try {
-    const room = await firebaseRead<string>(`${TOPIC_INDEX}/${topicId}`)
+    const room = await firebaseRead<string>(
+      `${TOPIC_INDEX}/${topicId}`,
+      revalidate !== undefined ? { revalidate } : undefined,
+    )
     // A stale index entry can point at a room string we can trust
     // structurally (letters/digits/underscore — never a path traversal;
     // it is only ever interpolated under newsCache/). Custom-feed rooms
@@ -100,11 +103,14 @@ export async function writeTopicIndex(
  * ETag-cached in firebaseReadShallow: repeat listings are zero-byte 304s.
  * Falls back to a static seed list when Firebase is unreachable.
  */
-async function listCacheKeys(): Promise<string[]> {
+async function listCacheKeys(revalidate?: number): Promise<string[]> {
   if (keyListMemo && Date.now() - keyListMemo.ts < KEY_LIST_TTL_MS) {
     return keyListMemo.keys ?? PRIORITY_KEYS
   }
-  const keys = await firebaseReadShallow('newsCache')
+  const keys = await firebaseReadShallow(
+    'newsCache',
+    revalidate !== undefined ? { revalidate } : undefined,
+  )
   keyListMemo = { keys: keys.length > 0 ? keys : null, ts: Date.now() }
   return keys.length > 0 ? keys : PRIORITY_KEYS
 }
@@ -126,9 +132,12 @@ function orderKeys(keys: string[]): string[] {
  * the story page permanently redirects it to the live feed; an id with
  * no pointer never existed → honest branded 404.
  */
-export async function topicRoomPointer(topicId: string): Promise<string | null> {
+export async function topicRoomPointer(
+  topicId: string,
+  revalidate?: number,
+): Promise<string | null> {
   if (!topicId) return null
-  return roomForTopic(topicId)
+  return roomForTopic(topicId, revalidate)
 }
 
 /**
@@ -162,10 +171,22 @@ export async function topicRoomPointer(topicId: string): Promise<string | null> 
  */
 export async function findTopicAnywhere(
   topicId: string,
-  opts: { alsoArchive?: boolean; hint?: string; fullScan?: boolean } = {},
+  opts: {
+    alsoArchive?: boolean
+    hint?: string
+    fullScan?: boolean
+    /** Set in static/ISR renders (story pages): every Firebase read uses a
+     *  cacheable fetch for this many seconds and no best-effort writes run
+     *  during the render, so Next.js keeps the route static/ISR instead of
+     *  turning it dynamic on a no-store fetch. */
+    revalidate?: number
+  } = {},
 ): Promise<(TopicArticle & { archivedAt?: number }) | null> {
   if (!topicId) return null
-  const alsoArchive = opts.alsoArchive !== false
+  const revalidate = opts.revalidate
+  const readOpts = revalidate !== undefined ? { revalidate } : undefined
+  // Writes (archive/index) are no-store and only run on live request paths.
+  const alsoArchive = opts.alsoArchive !== false && revalidate === undefined
 
   // Negative cache — repeated lookups for a just-missing id don't re-scan.
   const missingTs = knownMissing.get(topicId)
@@ -183,6 +204,7 @@ export async function findTopicAnywhere(
   try {
     const archived = await firebaseRead<TopicArticle & { archivedAt?: number }>(
       `archive/${topicId}`,
+      readOpts,
     )
     if (archived && (archived.topicId || archived.title)) {
       archivedKnown.add(topicId)
@@ -195,9 +217,9 @@ export async function findTopicAnywhere(
   // 2. Topic index — the O(1) path for every topic cached since the
   //    index shipped (and backfilled for all 48 live rooms by
   //    scripts/backfill-topic-index.ts). One ~30B read + one room read.
-  const indexedRoom = await roomForTopic(topicId)
+  const indexedRoom = await roomForTopic(topicId, revalidate)
   if (indexedRoom) {
-    const found = await searchKey(indexedRoom, topicId)
+    const found = await searchKey(indexedRoom, topicId, revalidate)
     if (found) {
       if (alsoArchive) void archiveTopic(found)
       return found
@@ -208,7 +230,7 @@ export async function findTopicAnywhere(
   // 3. Hinted key first (caller's known category — 1 read, fastest path).
   const hint = opts.hint?.replace(/^newsCache\//, '').replace(/\.json$/, '')
   if (hint) {
-    const found = await searchKey(hint, topicId)
+    const found = await searchKey(hint, topicId, revalidate)
     if (found) {
       if (alsoArchive) void archiveTopic(found)
       return found
@@ -221,10 +243,10 @@ export async function findTopicAnywhere(
   //    bot paths (see opts.fullScan) — a miss in steps 1-2 means the topic
   //    is dead-dead for every post-index id.
   if (opts.fullScan !== false) {
-    const keys = orderKeys(await listCacheKeys())
+    const keys = orderKeys(await listCacheKeys(revalidate))
     for (const key of keys) {
       if (key === hint || key === indexedRoom) continue // already searched
-      const found = await searchKey(key, topicId)
+      const found = await searchKey(key, topicId, revalidate)
       if (found) {
         if (alsoArchive) void archiveTopic(found)
         return found
@@ -244,16 +266,22 @@ export async function findTopicAnywhere(
 async function searchKey(
   key: string,
   topicId: string,
+  revalidate?: number,
 ): Promise<TopicArticle | null> {
   try {
     const path = key.startsWith('custom:')
       ? `customFeeds/${key.slice('custom:'.length).replace(/[^a-z0-9-]/gi, '')}`
       : `newsCache/${key}`
-    const payload = await firebaseRead<{ topics?: TopicArticle[] }>(path)
+    const payload = await firebaseRead<{ topics?: TopicArticle[] }>(
+      path,
+      revalidate !== undefined ? { revalidate } : undefined,
+    )
     if (payload?.topics) {
       // Self-heal: index every topic in this room so future lookups
-      // (ours and other instances') skip the scan for them.
-      void writeTopicIndex(key, payload.topics)
+      // (ours and other instances') skip the scan for them. Skipped in
+      // static/ISR renders (the write is no-store and would mark them
+      // dynamic).
+      if (revalidate === undefined) void writeTopicIndex(key, payload.topics)
       return payload.topics.find((t) => t.topicId === topicId) || null
     }
   } catch {

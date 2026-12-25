@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { readCachedNews } from '@/lib/news-cache'
 import { SITE_URL, SITE_NAME } from '@/lib/site'
 
@@ -9,20 +9,19 @@ import { SITE_URL, SITE_NAME } from '@/lib/site'
  * STABLE GUIDs (the topicId — the same id /story/<id> serves, so a feed
  * item and its article URL can never drift apart).
  *
- * ── Bandwidth safety (the 6.2 GB rule) ──
- * ONE room read per regeneration: readCachedNews('top') goes through the
- * ETag conditional-read layer → a warm serverless instance pays 0 bytes
- * when the room is unchanged (which is ~30 min at a time). The response
- * is served from the Vercel CDN for 15 minutes (s-maxage) with
- * stale-while-revalidate, and carries its own ETag so repeat consumers
- * (Publisher Center's crawler, feed readers) get a zero-byte 304.
+ * ── Static / ISR (CPU fix, Dec 2026) ──
+ * The feed is generated as a static ISR route and refreshed every 15
+ * minutes, so normal requests (feed readers, Publisher Center crawls) are
+ * served from the CDN cache without running a server function. The room
+ * read uses a cacheable Firebase fetch (revalidate 900) — legal inside
+ * static generation/ISR — instead of a no-store fetch.
  */
 
 export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+export const dynamic = 'force-static'
+export const revalidate = 900
 
 const MAX_ITEMS = 30
-const CDN_CACHE = 'public, s-maxage=900, stale-while-revalidate=3600'
 
 function xmlEscape(s: string): string {
   return s
@@ -42,12 +41,12 @@ function cdata(s: string): string {
   return `<![CDATA[${s.replace(/]]>/g, ']]&gt;')}]]>`
 }
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   let items = ''
   let updatedAt = Date.now()
 
   try {
-    const payload = await readCachedNews('top')
+    const payload = await readCachedNews('top', '', { revalidate: 900 })
     updatedAt = payload?.updatedAt || updatedAt
     const topics = (payload?.topics || []).slice(0, MAX_ITEMS)
 
@@ -85,21 +84,10 @@ ${items}
   </channel>
 </rss>`
 
-  // Feed-level ETag: repeat consumers (feed readers, Publisher Center)
-  // revalidate with If-None-Match and get a zero-byte 304.
-  const etag = `"nw-feed-${updatedAt}"`
-  if (req.headers.get('if-none-match') === etag) {
-    return new NextResponse(null, {
-      status: 304,
-      headers: { ETag: etag, 'Cache-Control': CDN_CACHE },
-    })
-  }
-
   return new NextResponse(xml, {
     headers: {
       'Content-Type': 'application/rss+xml; charset=utf-8',
-      'Cache-Control': CDN_CACHE,
-      ETag: etag,
+      ETag: `"nw-feed-${updatedAt}"`,
     },
   })
 }
