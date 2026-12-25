@@ -156,7 +156,11 @@ async function mintAccessToken(sa: ServiceAccountKey): Promise<string | null> {
           grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
           assertion,
         }).toString(),
-        cache: 'no-store',
+        // No explicit `cache: 'no-store'` here. This token request runs inside
+        // every authenticated firebaseRead, including the ISR reads for /home,
+        // /stats and /story/[id]. An explicit no-store fetch marks the whole
+        // route dynamic in a real build with Firebase credentials. A POST is
+        // never cached by Next.js anyway, so omitting the option is safe.
       }),
       8000,
     )
@@ -471,8 +475,9 @@ export async function firebaseWrite<T = unknown>(
 }
 
 /**
- * Patch (shallow merge) a node at the given path. Invalidates the ETag
- * cache entry (merged value unknown locally).
+ * Patch (shallow merge) a node at the given path with the given JSON value.
+ *
+ * Invalidates the ETag cache entry (merged value unknown locally).
  */
 export async function firebasePatch(
   path: string,
