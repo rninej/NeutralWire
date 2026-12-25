@@ -102,6 +102,7 @@ Ideas and plans for 2027 are in [ROADMAP.md](ROADMAP.md).
 ## Project docs
 
 - [docs/API.md](docs/API.md) — public read endpoints and RSS feed reference.
+- [docs/ADDING_SOURCES.md](docs/ADDING_SOURCES.md) — how to add a news outlet.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — run locally, make a change, open a PR.
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Contributor Covenant.
 - [SECURITY.md](SECURITY.md) — report a vulnerability privately.
