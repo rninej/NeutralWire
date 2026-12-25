@@ -98,6 +98,7 @@ Ideas and plans for 2027 are in [ROADMAP.md](ROADMAP.md).
 - [@Song-d-s](https://github.com/Song-d-s) wrote the [Korean quick start](https://github.com/rninej/NeutralWire/pull/46).
 - [@MalcolmChen97](https://github.com/MalcolmChen97) wrote the [Simplified Chinese quick start](https://github.com/rninej/NeutralWire/pull/47).
 - [@sahithib20](https://github.com/sahithib20) wrote the [German quick start](https://github.com/rninej/NeutralWire/pull/52).
+- [@mantrinay](https://github.com/mantrinay) wrote the [guide to adding a news outlet](https://github.com/rninej/NeutralWire/pull/53).
 
 ## Project docs
 
