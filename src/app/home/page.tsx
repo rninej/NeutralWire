@@ -67,7 +67,10 @@ export const metadata: Metadata = {
 export default async function HomeShell() {
   // All ten SSR flags in one call (shared module — see home-flags.ts).
   // No cookies(), no searchParams, no dynamic APIs: this stays ISR.
-  const flags = await readHomeFlags()
+  // revalidate 900: cached Firebase reads, legal during ISR regeneration
+  // (no no-store fetch → the route stays static/ISR instead of throwing
+  // "Page changed from static to dynamic at runtime").
+  const flags = await readHomeFlags({ revalidate: 900 })
 
   return (
     <VideoWatchProvider enabled={flags.videoWatch}>

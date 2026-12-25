@@ -63,10 +63,13 @@ async function sha256(input: string): Promise<string> {
   }
 }
 
-async function readSummary(month: string): Promise<PublicStats> {
+async function readSummary(
+  month: string,
+  opts?: { revalidate?: number },
+): Promise<PublicStats> {
   const [monthly, total] = await Promise.all([
-    firebaseRead<number>(`stats/summary/monthly/${month}`),
-    firebaseRead<number>('stats/summary/totalVisitors'),
+    firebaseRead<number>(`stats/summary/monthly/${month}`, opts),
+    firebaseRead<number>('stats/summary/totalVisitors', opts),
   ])
   return {
     month,
@@ -78,9 +81,12 @@ async function readSummary(month: string): Promise<PublicStats> {
 }
 
 /** Current public stats. Never throws. */
-export async function getStats(now: number = Date.now()): Promise<PublicStats> {
+export async function getStats(
+  now: number = Date.now(),
+  opts?: { revalidate?: number },
+): Promise<PublicStats> {
   try {
-    return await readSummary(monthKey(now))
+    return await readSummary(monthKey(now), opts)
   } catch {
     const month = monthKey(now)
     return {
@@ -107,11 +113,12 @@ export interface MonthlyVisitors {
 export async function getMonthlyHistory(
   limit = 6,
   now: number = Date.now(),
+  opts?: { revalidate?: number },
 ): Promise<MonthlyVisitors[]> {
   const currentMonth = monthKey(now)
   const max = Math.max(1, Math.min(24, Math.floor(limit) || 6))
   try {
-    const keys = await firebaseReadShallow('stats/summary/monthly')
+    const keys = await firebaseReadShallow('stats/summary/monthly', opts)
     const valid = keys
       .filter((k) => /^\d{4}-\d{2}$/.test(k))
       .sort()
@@ -120,7 +127,7 @@ export async function getMonthlyHistory(
     const months = valid.slice(0, max)
     const counts = await Promise.all(
       months.map((m) =>
-        firebaseRead<number>(`stats/summary/monthly/${m}`).catch(() => null),
+        firebaseRead<number>(`stats/summary/monthly/${m}`, opts).catch(() => null),
       ),
     )
     return months.map((m, i) => ({
