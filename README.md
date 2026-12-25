@@ -2,8 +2,7 @@
 
 **See how left, centre and right outlets spin the same story — side by side.**
 
-Translations: [العربية](docs/README.ar.md) · [Deutsch](docs/README.de.md)
-Translations: [العربية](docs/README.ar.md) · [한국어](docs/README.ko.md) · [简体中文](docs/README.zh.md) · [Português](docs/README.pt.md)
+Translations: [العربية](docs/README.ar.md) · [Deutsch](docs/README.de.md) · [한국어](docs/README.ko.md) · [简体中文](docs/README.zh.md) · [Português](docs/README.pt.md)
 
 [![Live site](https://img.shields.io/badge/live-neutralwire.org-blue)](https://neutralwire.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -98,6 +97,7 @@ Ideas and plans for 2027 are in [ROADMAP.md](ROADMAP.md).
   the [Arabic quick start](https://github.com/rninej/NeutralWire/pull/21).
 - [@Song-d-s](https://github.com/Song-d-s) wrote the [Korean quick start](https://github.com/rninej/NeutralWire/pull/46).
 - [@MalcolmChen97](https://github.com/MalcolmChen97) wrote the [Simplified Chinese quick start](https://github.com/rninej/NeutralWire/pull/47).
+- [@sahithib20](https://github.com/sahithib20) wrote the [German quick start](https://github.com/rninej/NeutralWire/pull/52).
 
 ## Project docs
 
