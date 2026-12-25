@@ -119,9 +119,11 @@ async function POST$(req: NextRequest) {
 async function GET$() {
   try {
     const installs = await countAllTimeInstalls()
+    // Public aggregate count (not per-visitor). CDN-cache for 5 min so
+    // opening the install sheet does not invoke the function per visitor.
     return NextResponse.json(
       { installs },
-      { headers: { 'Cache-Control': 'no-store' } },
+      { headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' } },
     )
   } catch {
     return NextResponse.json({ installs: 0 })

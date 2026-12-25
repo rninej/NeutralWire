@@ -2,17 +2,23 @@
 
 /**
  * stats-ping.tsx — sends one visit ping to POST /api/stats per browser
- * session so the first-party monthly visitor counter counts real people.
+ * per month so the first-party monthly visitor counter counts real people.
  *
  * No cookies and no identifiers are sent: the client only says "a page
  * loaded". The server turns the request into a salted one-way hash
- * (see src/lib/stats.ts). sessionStorage prevents extra pings from SPA
- * navigations and reloads in the same tab.
+ * (see src/lib/stats.ts) and dedups by IP + UA + month, so a monthly
+ * localStorage marker is enough to avoid re-running the function on
+ * every new tab or session. If storage is blocked we send anyway.
  */
 
 import { useEffect, useRef } from 'react'
 
-const PING_KEY = 'neutralwire:stats-pinged'
+const PING_KEY_PREFIX = 'neutralwire:stats-pinged:'
+
+function currentMonthKey(): string {
+  const d = new Date()
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+}
 
 export function StatsPing() {
   const done = useRef(false)
@@ -21,10 +27,11 @@ export function StatsPing() {
     if (done.current) return
     done.current = true
     try {
-      if (sessionStorage.getItem(PING_KEY)) return
-      sessionStorage.setItem(PING_KEY, '1')
+      const key = PING_KEY_PREFIX + currentMonthKey()
+      if (localStorage.getItem(key)) return
+      localStorage.setItem(key, '1')
     } catch {
-      // sessionStorage blocked — send anyway; the server dedups by hash.
+      // localStorage blocked — send anyway; the server dedups by hash.
     }
     try {
       fetch('/api/stats', {

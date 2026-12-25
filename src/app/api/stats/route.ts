@@ -20,10 +20,15 @@ export const maxDuration = 10
  */
 
 const NO_STORE = { 'Cache-Control': 'no-store' }
+// Public aggregate numbers (no per-visitor data). The CDN can serve GET
+// for 5 minutes, so read-only consumers do not invoke the function.
+const PUBLIC_CACHE = {
+  'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+}
 
 export async function GET() {
   const stats = await getStats()
-  return NextResponse.json(stats, { headers: NO_STORE })
+  return NextResponse.json(stats, { headers: PUBLIC_CACHE })
 }
 
 export async function POST(req: NextRequest) {

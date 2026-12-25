@@ -64,15 +64,19 @@ export const SUBSCRIPTION_CHANGED_EVENT = 'neutralwire:subscription-changed'
 // ── Context ──
 interface SubscriptionContextValue extends SubscriptionState {
   refresh: () => Promise<void>
+  ensureLoaded: () => Promise<void>
 }
 
 const SubscriptionContext = React.createContext<SubscriptionContextValue>({
   ...DEFAULT_STATE,
   refresh: async () => {},
+  ensureLoaded: async () => {},
 })
 
 export function SubscriptionProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = React.useState<SubscriptionState>(DEFAULT_STATE)
+  const loadedRef = React.useRef(false)
+  const inFlightRef = React.useRef<Promise<void> | null>(null)
 
   const refresh = React.useCallback(async () => {
     try {
@@ -93,27 +97,45 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         entitlements: ALL_ENTITLEMENTS,
       })
       setAccountIdLocal(data.accountId || null)
+      loadedRef.current = true
     } catch {
       setState((prev) => ({ ...prev, loading: false }))
     }
   }, [])
 
+  // Load account state only when a consumer (the Account page) mounts.
+  // Home-page visitors who never open it make zero /api/subscription/me
+  // requests. Concurrent callers share one in-flight request.
+  const ensureLoaded = React.useCallback(async () => {
+    if (loadedRef.current) return
+    if (!inFlightRef.current) {
+      inFlightRef.current = refresh().finally(() => {
+        inFlightRef.current = null
+      })
+    }
+    await inFlightRef.current
+  }, [refresh])
+
   React.useEffect(() => {
-    void refresh()
     const onChanged = () => void refresh()
     window.addEventListener(SUBSCRIPTION_CHANGED_EVENT, onChanged)
     return () => window.removeEventListener(SUBSCRIPTION_CHANGED_EVENT, onChanged)
   }, [refresh])
 
   return (
-    <SubscriptionContext.Provider value={{ ...state, refresh }}>
+    <SubscriptionContext.Provider value={{ ...state, refresh, ensureLoaded }}>
       {children}
     </SubscriptionContext.Provider>
   )
 }
 
 export function useSubscription(): SubscriptionContextValue {
-  return React.useContext(SubscriptionContext)
+  const ctx = React.useContext(SubscriptionContext)
+  const ensureLoaded = ctx.ensureLoaded
+  React.useEffect(() => {
+    void ensureLoaded()
+  }, [ensureLoaded])
+  return ctx
 }
 
 /** Every feature is free for every visitor. */
