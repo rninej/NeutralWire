@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { readCachedNews } from '@/lib/news-cache'
 import { SITE_URL, SITE_NAME } from '@/lib/site'
 
@@ -6,15 +6,15 @@ import { SITE_URL, SITE_NAME } from '@/lib/site'
  * ── JSON Feed 1.1 — the top wire ──
  *
  * Same source and item ids (topicId) as /feed.xml and /story/<id>.
- * Bandwidth-safe like the RSS route: ONE ETag-cached room read per
- * regeneration, CDN cache headers, and a feed-level ETag for zero-byte 304s.
+ * Static ISR like the RSS route: one cacheable Firebase room read per
+ * 15-minute regeneration, served from the CDN without a server function.
  */
 
 export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+export const dynamic = 'force-static'
+export const revalidate = 900
 
 const MAX_ITEMS = 30
-const CDN_CACHE = 'public, s-maxage=900, stale-while-revalidate=3600'
 
 interface FeedItem {
   id: string
@@ -25,12 +25,12 @@ interface FeedItem {
   tags?: string[]
 }
 
-export async function GET(req: NextRequest) {
-  let items: FeedItem[] = []
+export async function GET() {
+  const items: FeedItem[] = []
   let updatedAt = Date.now()
 
   try {
-    const payload = await readCachedNews('top')
+    const payload = await readCachedNews('top', '', { revalidate: 900 })
     updatedAt = payload?.updatedAt || updatedAt
     const topics = (payload?.topics || []).slice(0, MAX_ITEMS)
 
@@ -64,19 +64,10 @@ export async function GET(req: NextRequest) {
     items,
   }
 
-  const etag = `"nw-jsonfeed-${updatedAt}"`
-  if (req.headers.get('if-none-match') === etag) {
-    return new NextResponse(null, {
-      status: 304,
-      headers: { ETag: etag, 'Cache-Control': CDN_CACHE },
-    })
-  }
-
   return new NextResponse(JSON.stringify(feed), {
     headers: {
       'Content-Type': 'application/feed+json; charset=utf-8',
-      'Cache-Control': CDN_CACHE,
-      ETag: etag,
+      ETag: `"nw-jsonfeed-${updatedAt}"`,
     },
   })
 }

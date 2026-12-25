@@ -190,7 +190,7 @@ Error responses return `{ "ok": false, "error": "...", "hint": "..." }` with sta
 - **Access:** Public (no API key or admin auth required)
 - **Query parameters:** None
 - **Content-Type:** `application/rss+xml; charset=utf-8`
-- **Caching:** `Cache-Control: public, s-maxage=900, stale-while-revalidate=3600` and `ETag` (`"nw-feed-<updatedAt>"`, returns `304` when `If-None-Match` matches)
+- **Caching:** static ISR route regenerated every 15 minutes (`s-maxage=900`), with an `ETag` response header (`"nw-feed-<updatedAt>"`). Served from the CDN cache without running a server function.
 
 Emits an RSS 2.0 channel containing up to `30` (`MAX_ITEMS = 30`) topics from the `top` cache (`readCachedNews('top')`), each linking to `https://neutralwire.org/story/<topicId>` with a non-permalink GUID equal to `topicId`.
 
