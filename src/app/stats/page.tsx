@@ -12,7 +12,8 @@ import { getMonthlyHistory, getStats } from '@/lib/stats'
 // Static page refreshed by ISR every 24 hours (Dec 26 CPU fix). The Firebase
 // reads use a cacheable fetch (revalidate 86400) so regeneration never marks
 // the page dynamic — a normal visit is served from the CDN without running code.
-export const revalidate = 86400
+export const dynamic = 'force-static'
+export const revalidate = false
 
 export const metadata: Metadata = {
   title: 'Monthly Users — NeutralWire',

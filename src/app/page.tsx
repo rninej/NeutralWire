@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { readHomeFlags } from '@/lib/home-flags'
+import { readStaticFlags } from '@/lib/static-data'
 import { VideoWatchProvider, VideoPreviewProvider } from '@/lib/video-watch'
 import PageClient from './page-client'
 
@@ -19,7 +19,8 @@ import PageClient from './page-client'
  * memos as the /home alias), so flag flips from /debug appear within one
  * revalidate window (1 hour).
  */
-export const revalidate = 3600 // 1 hour — edge cache serves visitors
+export const dynamic = 'force-static'
+export const revalidate = false
 
 const SITE_URL = 'https://neutralwire.org'
 
@@ -47,7 +48,7 @@ export const metadata: Metadata = {
 
 export default async function HomePage() {
   // Cacheable Firebase reads (revalidate 3600) keep this route static/ISR.
-  const flags = await readHomeFlags({ revalidate: 3600 })
+  const flags = readStaticFlags()
 
   return (
     <VideoWatchProvider enabled={flags.videoWatch}>

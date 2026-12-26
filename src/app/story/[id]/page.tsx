@@ -1,12 +1,11 @@
 import type { Metadata } from 'next'
 import { cache } from 'react'
-import { notFound, permanentRedirect } from 'next/navigation'
-import { findTopicAnywhere, topicRoomPointer } from '@/lib/topic-lookup'
+import { notFound } from 'next/navigation'
 import type { TopicArticle, FeedArticle } from '@/lib/news-aggregator'
 import { isUsefulSummary, isEditionRoundupText } from '@/lib/story-quality'
-import { firebaseRead } from '@/lib/firebase-server'
 import { plainSummaryText, isTemplateSummary } from '@/lib/summary-sections'
 import { dedupeTopic } from '@/lib/topic-dedupe'
+import { readStaticStory, readStaticManifest } from '@/lib/static-data'
 import { getRating } from '@/lib/source-ratings'
 import { BiasBar } from '@/components/bias-bar'
 import { StorySummaryLive } from '@/components/story-summary-live'
@@ -64,70 +63,27 @@ import {
  * - `isBasedOn` links every outlet article — provenance / E-E-A-T signal.
  */
 
-// ISR window raised to 7 days (Dec 26, 2026 CPU diet). Story content is
-// STATIC (a published article cluster never changes; even the neutral
-// summary is a one-time generation), so each distinct story URL re-renders
-// at most once per week no matter how often Googlebot re-crawls it —
-// everything else is served from the CDN cache. Users see identical content.
-export const revalidate = 604800
-// On-demand ISR registration: Next.js treats a dynamic route WITHOUT
-// generateStaticParams as fully dynamic and ignores `revalidate`. Returning
-// an empty list prebuilds no story paths, but every story is then generated
-// on its first request and cached (served from the CDN on later visits).
+// Fully static story pages (Dec 26, 2026 zero-function design): every
+// story is pre-rendered at build from public/data/stories/<id>.json.
+// Unknown ids are a plain static 404. No request-time function runs.
+export const dynamic = 'force-static'
+export const dynamicParams = false
+export const revalidate = false
+
 export function generateStaticParams() {
-  return []
+  const ids = readStaticManifest().storyIds || []
+  return ids.slice(0, 2000).map((id) => ({ id }))
 }
-// A cold story render may wait up to ~8s for the neutral summary's LLM
-// generation (see getStoryData) — 30s keeps Vercel from killing a slow
-// first render of an un-summarized story (ISR regens run inside it too).
-export const maxDuration = 30
 
-// Topic lookup + the stored NEUTRAL SUMMARY in one request-scoped memo
-// (React `cache`), so generateMetadata and the page render share a single
-// Firebase round-trip. The summaries/<id> node is tiny (~0.5-1KB) and
-// ETag-cached → 0 bytes on warm instances — the 6.2GB rule holds.
-const getStoryData = cache(
-  async (
-    id: string,
-  ): Promise<{
-    topic: TopicArticle & { archivedAt?: number }
-    storedSummary: string | null
-  } | null> => {
-    // fullScan:false — the archive + topicIndex cover every live topic, so
-    // the legacy every-room scan only costs seconds + Firebase bytes for
-    // ids that are already dead (the 616 GSC URLs Googlebot re-crawls as
-    // 308s). See topic-lookup.ts for the safety argument.
-    // revalidate 86400: cacheable Firebase reads keep this ISR route static
-    // (a no-store fetch here made Next.js render every visit dynamically).
-    const topic = await findTopicAnywhere(id, { fullScan: false, revalidate: 86400 })
-    if (!topic) return null
-
-    // The REAL neutral summary ("The Big Picture / Why It Matters / …")
-    // is generated once by /api/summary and persisted at
-    // summaries/<topicId> — separate from the topic node, whose own
-    // `summary` field is usually just a thin wire snippet. Read the
-    // stored one; template (extractive) leftovers count as absent.
-    let storedSummary: string | null = null
-    try {
-      const stored = await firebaseRead<{ summary?: string }>(
-        `summaries/${id}`,
-        { revalidate: 86400 },
-      )
-      if (stored?.summary && !isTemplateSummary(stored.summary)) {
-        storedSummary = stored.summary
-      }
-    } catch {
-      // best-effort — the page falls back to topic.summary below
-    }
-
-    // Summaries are read from storage only. The story page never waits on
-    // an LLM during render (that path returned 500 when AI timed out and
-    // burned Fluid CPU on every crawl). The client StorySummaryLive asks
-    // /api/summary when a summary is missing; the refresh cron also
-    // pre-generates summaries for new stories.
-    return { topic: dedupeTopic(topic), storedSummary }
-  },
-)
+let storyMemo: { id: string; value: ReturnType<typeof readStaticStory> } | null = null
+function getStoryData(id: string): ReturnType<typeof readStaticStory> {
+  if (storyMemo && storyMemo.id === id) return storyMemo.value
+  const story = readStaticStory(id)
+  if (!story || !story.topic || !story.topic.title) return null
+  const value = { topic: dedupeTopic(story.topic), storedSummary: story.storedSummary }
+  storyMemo = { id, value }
+  return value
+}
 
 interface StoryProps {
   params: Promise<{ id: string }>
@@ -137,7 +93,7 @@ export async function generateMetadata({
   params,
 }: StoryProps): Promise<Metadata> {
   const { id } = await params
-  const story = await getStoryData(id)
+  const story = getStoryData(id)
   if (!story) return {}
   const { topic, storedSummary } = story
 
@@ -309,21 +265,8 @@ function articleHref(a: FeedArticle): string {
 
 export default async function StoryPage({ params }: StoryProps) {
   const { id } = await params
-  const story = await getStoryData(id)
+  const story = getStoryData(id)
   if (!story || !story.topic.title) {
-    // ── THE GSC-404 ENDGAME (Oct 2026) ──
-    // 616+ Search-Console "Not found" URLs (and ~22k more) are stories
-    // that existed, were crawled/indexed from the ISR edge cache, then
-    // rotated out of the live rooms BEFORE anything archived them — the
-    // content is unrecoverable (checked archive/searchIndex/summaries/
-    // title-rewrites; Wayback unreachable for this site). A real 404
-    // kept them dead-ending forever. Instead: a topicIndex pointer proves
-    // the story ONCE existed → 308 to the live feed. Google consolidates
-    // the signals and de-indexes them as "moved" (the Not-found report
-    // empties); humans land on today's stories. Ids that never existed
-    // anywhere keep the honest branded 404 below.
-    const room = await topicRoomPointer(id, 86400)
-    if (room) permanentRedirect('/')
     notFound()
   }
   const topic = dedupeTopic(story.topic)
@@ -338,7 +281,7 @@ export default async function StoryPage({ params }: StoryProps) {
   // The VISIBLE hero image is the notification composite (photo + NW
   // banner + bias bar) — what the user asked Google to index the story
   // with. It always renders, even without a photo (dark branded card).
-  const composite = ogImageForTopic(id)
+  const heroSrc = heroImageForUrl(topic.imageUrl) || '/logo.svg'
   const firstSeen = topic.firstSeen || topic.latestSeen
   const latestSeen = topic.latestSeen || topic.firstSeen
   const byLean: Record<'left' | 'center' | 'right', typeof topic.articles> = {
@@ -411,7 +354,7 @@ export default async function StoryPage({ params }: StoryProps) {
             rendered by /api/og-image and CDN-cached 7 days). ── */}
         <div className="mt-4 overflow-hidden rounded-2xl border border-border shadow-lg shadow-black/5 dark:shadow-black/25">
           <img
-            src={composite}
+            src={heroSrc}
             alt={topic.title}
             className="aspect-[1200/630] w-full bg-muted object-cover"
             loading="eager"
@@ -610,6 +553,7 @@ export default async function StoryPage({ params }: StoryProps) {
               storedSummary || (isUsefulSummary(topic.summary) ? topic.summary : '')
             }
             hasStoredSummary={Boolean(storedSummary)}
+            autoGenerate={false}
           />
         </div>
 

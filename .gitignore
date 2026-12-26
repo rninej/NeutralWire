@@ -126,3 +126,6 @@ src/lib/resource-registry.ts
 /worklog.md
 /download/
 /agent-ctx/
+
+# Generated static snapshot (built by scripts/export-static-data.mjs)
+public/data/

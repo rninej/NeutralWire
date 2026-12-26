@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { readCachedNews } from '@/lib/news-cache'
+import { readStaticJson } from '@/lib/static-data'
+import type { TopicArticle } from '@/lib/news-aggregator'
 import { SITE_URL, SITE_NAME } from '@/lib/site'
 
 /**
@@ -13,7 +14,7 @@ import { SITE_URL, SITE_NAME } from '@/lib/site'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-static'
-export const revalidate = 3600
+export const revalidate = false
 
 const MAX_ITEMS = 30
 
@@ -31,8 +32,8 @@ export async function GET() {
   let updatedAt = Date.now()
 
   try {
-    const payload = await readCachedNews('top', '', { revalidate: 3600 })
-    updatedAt = payload?.updatedAt || updatedAt
+    const payload = readStaticJson<{ fetchedAt?: string; updatedAt?: number; topics?: TopicArticle[] }>('news/top.json')
+    updatedAt = payload?.updatedAt || (payload?.fetchedAt ? Date.parse(payload.fetchedAt) || updatedAt : updatedAt)
     const topics = (payload?.topics || []).slice(0, MAX_ITEMS)
 
     for (const t of topics) {

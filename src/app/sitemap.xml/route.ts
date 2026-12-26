@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { firebaseRead, firebaseReadShallow } from '@/lib/firebase-server'
+import { NextResponse } from 'next/server'
+import { readStaticJson, readStaticManifest } from '@/lib/static-data'
 import type { TopicArticle } from '@/lib/news-aggregator'
 import {
   SITEMAP_STORY_LIMIT,
@@ -19,7 +19,8 @@ import {
  */
 
 export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+export const dynamic = 'force-static'
+export const revalidate = false
 
 const SITE_URL = 'https://neutralwire.org'
 const CDN_CACHE = 'public, s-maxage=21600, stale-while-revalidate=86400'
@@ -60,13 +61,11 @@ async function recentStories(): Promise<SitemapStory[]> {
   const seen = new Set<string>()
   const stories: SitemapStory[] = []
   try {
-    const keys = await firebaseReadShallow('newsCache')
+    const keys = readStaticManifest().roomKeys || []
     const rooms = orderRooms(keys.length > 0 ? keys : PRIORITY_ROOMS)
     for (const room of rooms) {
       if (stories.length >= SITEMAP_STORY_LIMIT) break
-      const payload = await firebaseRead<{ topics?: TopicArticle[] }>(
-        `newsCache/${room}`,
-      )
+      const payload = readStaticJson<{ updatedAt?: number; topics?: TopicArticle[] }>(`news/${room}.json`)
       const topics = payload?.topics
       if (!Array.isArray(topics)) continue
       for (const t of topics) {
@@ -85,7 +84,7 @@ async function recentStories(): Promise<SitemapStory[]> {
   return stories
 }
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   const stories = await recentStories()
   const entries = buildSitemapEntries(SITE_URL, {
     categories: CATEGORIES,
@@ -118,12 +117,6 @@ ${urls}
 </urlset>`
 
   const etag = `"nw-sitemap-${stories.length}-${lastmod}"`
-  if (req.headers.get('if-none-match') === etag) {
-    return new NextResponse(null, {
-      status: 304,
-      headers: { ETag: etag, 'Cache-Control': CDN_CACHE },
-    })
-  }
 
   return new NextResponse(xml, {
     headers: {
