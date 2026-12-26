@@ -13,9 +13,8 @@ jobs:
         with:
           fetch-depth: 0
       - run: |
-          cat .nw/part.0 .nw/part.1 .nw/part.2 .nw/part.3 .nw/part.4 .nw/part.5 | base64 -d | xz -d > /tmp/zero2.patch
+          python3 -c "import base64,lzma; b=''.join(open('.nw/part.%d'%i).read() for i in range(6)); open('/tmp/zero2.patch','wb').write(lzma.decompress(base64.b64decode(b)))"
           git apply --whitespace=nowarn /tmp/zero2.patch
-          git rm -r --cached -q .nw || true
           rm -rf .nw
           git config user.name freebuff
           git config user.email freebuff@example.com
