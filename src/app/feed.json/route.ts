@@ -7,12 +7,13 @@ import { SITE_URL, SITE_NAME } from '@/lib/site'
  *
  * Same source and item ids (topicId) as /feed.xml and /story/<id>.
  * Static ISR like the RSS route: one cacheable Firebase room read per
- * 15-minute regeneration, served from the CDN without a server function.
+ * 1-hour regeneration (Dec 26 CPU diet), served from the CDN without a
+ * server function.
  */
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-static'
-export const revalidate = 900
+export const revalidate = 3600
 
 const MAX_ITEMS = 30
 
@@ -30,7 +31,7 @@ export async function GET() {
   let updatedAt = Date.now()
 
   try {
-    const payload = await readCachedNews('top', '', { revalidate: 900 })
+    const payload = await readCachedNews('top', '', { revalidate: 3600 })
     updatedAt = payload?.updatedAt || updatedAt
     const topics = (payload?.topics || []).slice(0, MAX_ITEMS)
 

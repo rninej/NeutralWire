@@ -123,7 +123,7 @@ async function GET$() {
     // opening the install sheet does not invoke the function per visitor.
     return NextResponse.json(
       { installs },
-      { headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' } },
+      { headers: { 'Cache-Control': 'public, s-maxage=21600, stale-while-revalidate=86400' } },
     )
   } catch {
     return NextResponse.json({ installs: 0 })
