@@ -336,7 +336,7 @@ async function GET$(req: NextRequest) {
         'Cache-Control',
         personalized.personalized
           ? 'private, max-age=30'
-          : 'public, s-maxage=300, stale-while-revalidate=600',
+          : 'public, s-maxage=3600, stale-while-revalidate=86400',
       )
       return freshResponse
     } catch (err) {
@@ -431,8 +431,8 @@ async function GET$(req: NextRequest) {
     personalizedCached.personalized
       ? 'private, max-age=30'
       : botHit
-        ? 'public, s-maxage=1800, stale-while-revalidate=86400'
-        : 'public, s-maxage=300, stale-while-revalidate=600',
+        ? 'public, s-maxage=3600, stale-while-revalidate=86400'
+        : 'public, s-maxage=3600, stale-while-revalidate=86400',
   )
   return response
 }
@@ -603,7 +603,7 @@ async function handleCustomTopic(
     'Cache-Control',
     pending || (fillFailed && topics.length === 0)
       ? 'no-store' // never CDN-cache an unfinished or failed fill — retries must re-run it
-      : 'public, s-maxage=300, stale-while-revalidate=600',
+      : 'public, s-maxage=3600, stale-while-revalidate=86400',
   )
   return res
 }
@@ -795,7 +795,7 @@ async function handleBlindspots(
   })
   blindspotResponse.headers.set(
     'Cache-Control',
-    'public, s-maxage=300, stale-while-revalidate=600',
+    'public, s-maxage=3600, stale-while-revalidate=86400',
   )
   return blindspotResponse
 }
