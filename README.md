@@ -2,7 +2,7 @@
 
 **See how left, centre and right outlets spin the same story — side by side.**
 
-Translations: [العربية](docs/README.ar.md) · [Deutsch](docs/README.de.md) · [한국어](docs/README.ko.md) · [简体中文](docs/README.zh.md) · [Português](docs/README.pt.md) · [日本語](docs/README.ja.md)
+Translations: [العربية](docs/README.ar.md) · [Deutsch](docs/README.de.md) · [Italiano](docs/README.it.md) · [한국어](docs/README.ko.md) · [简体中文](docs/README.zh.md) · [Português](docs/README.pt.md) · [日本語](docs/README.ja.md)
 
 [![Live site](https://img.shields.io/badge/live-neutralwire.org-blue)](https://neutralwire.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
