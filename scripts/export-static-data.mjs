@@ -139,7 +139,8 @@ async function getToken(sa) {
   return (await res.json()).access_token
 }
 async function fbRead(token, p) {
-  const url = `${DB_URL}/${p.replace(/^\/+/, '')}.json`
+  const [pth, q] = p.split('?')
+  const url = `${DB_URL}/${pth.replace(/^\/+/, '')}.json${q ? `?${q}` : ''}`
   const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`read ${p} ${res.status}: ${(await res.text()).slice(0, 200)}`)
@@ -185,11 +186,10 @@ async function buildFromLive() {
 }
 
 async function buildFromFirebase(token) {
-  const [newsCache, summaries, featureFlags, archive] = await Promise.all([
+  const [newsCache, summaries, featureFlags] = await Promise.all([
     fbRead(token, 'newsCache').catch((e) => { console.warn('[static-export] newsCache:', e.message); return {} }),
     fbRead(token, 'summaries').catch(() => ({})),
     fbRead(token, 'featureFlags').catch(() => ({})),
-    fbRead(token, 'archive').catch(() => ({})),
   ])
   const rooms = {}
   for (const [key, payload] of Object.entries(newsCache || {})) {
@@ -216,13 +216,27 @@ async function buildFromFirebase(token) {
   for (const t of kept.values()) {
     if (t) ids.add(t.topicId)
   }
-  for (const [id, raw] of Object.entries(archive || {})) {
-    if (!raw || typeof raw !== 'object') continue
-    const t = raw.topic || raw
-    if (t && t.topicId && t.title) {
-      if (!ids.has(id)) kept.set(id, dedupeTopic(t))
-      ids.add(id)
-    }
+  // Archive can be very large: read only the id index (shallow), then fetch
+  // the individual archived topics that are not already in a live room.
+  // Bounded so the build stays fast and never downloads the whole archive.
+  const MAX_STORIES = 2000 // matches generateStaticParams cap in story/[id]/page.tsx
+  const archiveIds = await fbRead(token, 'archive?shallow=true').catch((e) => {
+    console.warn('[static-export] archive index:', e.message)
+    return {}
+  })
+  const extraIds = Object.keys(archiveIds || {})
+    .filter((id) => !ids.has(id))
+    .slice(0, Math.max(0, MAX_STORIES - ids.size))
+  for (let i = 0; i < extraIds.length; i += 20) {
+    await Promise.all(extraIds.slice(i, i + 20).map(async (id) => {
+      const raw = await fbRead(token, `archive/${id}`).catch(() => null)
+      if (!raw || typeof raw !== 'object') return
+      const t = raw.topic || raw
+      if (t && t.topicId && t.title) {
+        kept.set(id, dedupeTopic(t))
+        ids.add(id)
+      }
+    }))
   }
   for (const id of ids) {
     const t = kept.get(id)
@@ -233,7 +247,7 @@ async function buildFromFirebase(token) {
     if (text && typeof text === 'string') storedSummary = text
     stories[id] = { topic: dedupeTopic(t), storedSummary }
   }
-  return { rooms, kept, stories, flags: featureFlags || {}, archive: archive || {} }
+  return { rooms, kept, stories, flags: featureFlags || {}, archive: {} }
 }
 
 function applyKept(rooms, kept) {
@@ -266,8 +280,17 @@ async function main() {
       data = await buildFromLive()
     } else {
       console.log('[static-export] reading Firebase directly')
-      const token = await getToken(sa)
-      data = await buildFromFirebase(token)
+      try {
+        const token = await getToken(sa)
+        data = await buildFromFirebase(token)
+      } catch (err) {
+        console.warn('[static-export] Firebase export failed, seeding from live endpoints:', err?.message || err)
+        data = await buildFromLive()
+      }
+      if (!data || Object.keys(data.stories || {}).length === 0) {
+        console.warn('[static-export] Firebase export empty — seeding from live endpoints')
+        data = await buildFromLive()
+      }
     }
   }
   const rooms = applyKept(data.rooms, data.kept)
