@@ -54,6 +54,7 @@ import type { TopicArticle } from '@/lib/news-aggregator'
 import type { CountryInfo } from '@/lib/country-detect'
 import { detectCountryClient, detectCountryClientFresh, DEFAULT_COUNTRY } from '@/lib/country-detect'
 import { getDeviceId } from '@/lib/referral'
+import { scoreStoryDelta, type InterestProfile } from '@/lib/interest-score'
 import { trackPageView } from '@/lib/analytics-tracker'
 import { reportInstallMetric, reportActiveMetric, reportAppOpenMetric } from '@/lib/pwa-metrics'
 import { gateAllows, markGate } from '@/lib/client-call-gate'
@@ -666,7 +667,6 @@ export default function Home({
   const [countryNewsCount, setCountryNewsCount] = useState(3)
   const [fetchedAt, setFetchedAt] = useState<Date | null>(null)
   const [isCached, setIsCached] = useState(false)
-  const [isFresh, setIsFresh] = useState(true)
   const [articleCount, setArticleCount] = useState(0)
   /** Custom-subtopic feed just tried its first fill and got nothing —
    *  show "gathering stories" (with auto-retry) instead of an empty feed. */
@@ -887,7 +887,6 @@ export default function Home({
       setTopics(topics)
       setFetchedAt(new Date(node.updatedAt))
       setIsCached(true)
-      setIsFresh(Date.now() - node.updatedAt < 25 * 60 * 1000)
       setArticleCount(node.articleCount ?? 0)
     })
   }, [meshRelay])
@@ -896,6 +895,7 @@ export default function Home({
   const [interests, setInterestsState] = useState<string[]>([])
   const [engagement, setEngagement] = useState<EngagementStats>({})
   const [seenTopics, setSeenTopics] = useState<Record<string, number>>({})
+  const [interestProfile, setInterestProfile] = useState<InterestProfile | null>(null)
 
   // Load interests + engagement + seen-topics + country-news-count from
   // localStorage on mount, and refresh whenever the onboarding flow saves
@@ -919,6 +919,67 @@ export default function Home({
       clearInterval(interval)
     }
   }, [])
+
+  // ── Learned interest profile (client-side re-rank) ──
+  // /api/news is CDN-cached and shared; the browser fetches this visitor's
+  // small profile from /api/interest/profile and re-ranks locally with the
+  // same scoring math the server used. Cached 10 min in localStorage so
+  // feed loads do not call the endpoint on every visit.
+  useEffect(() => {
+    if (!smartPersonalization) {
+      setInterestProfile(null)
+      return
+    }
+    let cancelled = false
+    const devId = typeof window !== 'undefined' ? getDeviceId() : ''
+    const acctId = getAccountId() || ''
+    const cacheKey = 'neutralwire:interest-profile'
+    const idsKey = `${devId}|${acctId}`
+    try {
+      const raw = localStorage.getItem(cacheKey)
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          ids?: string
+          ts?: number
+          profile?: InterestProfile | null
+        }
+        if (
+          parsed.ids === idsKey &&
+          parsed.ts &&
+          Date.now() - parsed.ts < 10 * 60 * 1000
+        ) {
+          setInterestProfile(parsed.profile || null)
+        }
+      }
+    } catch {
+      // private mode — no cache
+    }
+    if (!devId && !acctId) return
+    const params = new URLSearchParams()
+    if (devId) params.set('deviceId', devId)
+    if (acctId) params.set('acct', acctId)
+    fetch(`/api/interest/profile?${params.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: { profile?: InterestProfile | null } | null) => {
+        if (cancelled) return
+        const profile = json?.profile || null
+        setInterestProfile(profile)
+        try {
+          localStorage.setItem(
+            cacheKey,
+            JSON.stringify({ ids: idsKey, ts: Date.now(), profile }),
+          )
+        } catch {
+          // private mode — keep the in-memory profile only
+        }
+      })
+      .catch(() => {
+        // personalisation must never break the feed
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [smartPersonalization])
 
   // Track engagement when a user opens a topic detail.
   // Also marks the topic as "seen" so it gets demoted in the feed (users
@@ -1839,7 +1900,11 @@ export default function Home({
     // is looking for something specific and we shouldn't hide results).
     const hasInterests = interests.length > 0
     const hasEngagement = Object.keys(engagement).length > 0
-    if (debouncedSearch || (!hasInterests && !hasEngagement && seenTopicIds.size === 0 && !cityNameLower)) {
+    const hasProfile = (interestProfile?.eventCount || 0) >= 3
+    if (
+      debouncedSearch ||
+      (!hasInterests && !hasEngagement && !hasProfile && seenTopicIds.size === 0 && !cityNameLower)
+    ) {
       return list
     }
 
@@ -1880,20 +1945,22 @@ export default function Home({
     }
     const scored = list
       .map((t) => {
+        // Interest Engine v2: learned-profile delta computed IN THE BROWSER
+        // from the shared CDN payload (Dec 26, 2026 CPU fix). Tagged onto
+        // the topic so the "For you" badge still explains the match.
+        const interest = scoreStoryDelta(t, interestProfile, now)
+        const tForSort: TopicArticle =
+          interest.score !== 0
+            ? { ...t, interestScore: interest.score, matchedTerms: interest.matchedTerms }
+            : t
         const base =
           personalizationBoost(t, interests, engagement) +
           (isLocalTopic(t) ? LOCAL_BOOST : 0) +
           (t.boostScore || 0) +
           (likedTopicIds.has(t.topicId) ? LIKED_DIRECT_BOOST : 0) +
-          // Interest Engine v2: the SERVER-side learned-profile score for
-          // this story (set by /api/news?personalize=… when the
-          // smartPersonalization flag is ON). Blended at full weight so
-          // the keyword-level signal dominates the coarse sector boosts;
-          // absent (0) when the flag is off → this exact line is a no-op
-          // and the sort behaves exactly as before (the revert path).
-          (t.interestScore || 0)
+          interest.score
         return {
-          topic: t,
+          topic: tForSort,
           base,
           score: base - seenPenaltyFor(t.topicId),
           isLocal: isLocalTopic(t),
@@ -2009,7 +2076,7 @@ export default function Home({
     }
 
     return result
-  }, [topics, debouncedSearch, interests, engagement, seenTopics, country, category, myCountryTopics, countryNewsCount])
+  }, [topics, debouncedSearch, interests, engagement, seenTopics, country, category, myCountryTopics, countryNewsCount, interestProfile])
 
   // Track whether local search yielded no results — swaps the whole view
   // to the full-catalog SearchResults grid (otherwise archive hits render
@@ -2125,20 +2192,9 @@ export default function Home({
         if (country && isVirtual) {
           params.set('country', country.code)
         }
-        // ── Interest Engine v2: server-side personalised ranking ──
-        // When the smartPersonalization flag is ON, the device id rides
-        // along so /api/news re-ranks the SHARED country cache against
-        // this visitor's learned interest profile (the response then
-        // carries interestScore + matchedTerms per story and is never
-        // CDN-cached across users). The mesh-first path above never
-        // personalises (it serves the shared snapshot) — exactly the
-        // revert path when the flag is off.
-        if (smartPersonalization && !isCustom) {
-          const devId = typeof window !== 'undefined' ? getDeviceId() : ''
-          if (devId) params.set('personalize', devId)
-          const acctId = getAccountId()
-          if (acctId) params.set('acct', acctId)
-        }
+        // /api/news carries NO per-visitor params (Dec 26, 2026 CPU fix):
+        // every caller gets the shared CDN-cached payload. The learned
+        // interest re-rank runs in the browser (see filteredTopics).
 
         // ── Mesh-first path (experimental P2P relay) ──
         // Try the verified peer relay BEFORE touching the server. This
@@ -2156,7 +2212,6 @@ export default function Home({
         // mesh-first path unchanged.
         let json: NewsResponse | null = null
         const canMesh =
-          !smartPersonalization &&
           meshRelay &&
           !isCustom &&
           cat !== 'blindspots' &&
@@ -2198,7 +2253,6 @@ export default function Home({
         setTopics(firstBatch)
         setFetchedAt(new Date(json.fetchedAt))
         setIsCached(!!json.cached)
-        setIsFresh(json.fresh !== false)
         setArticleCount(json.articleCount ?? 0)
         // Truth arrives WITH the response: pending/failed/retryInMs only
         // ever mean something for custom categories (the main categories'
@@ -2418,7 +2472,6 @@ export default function Home({
         setTopics(json.topics)
         setFetchedAt(new Date(json.fetchedAt))
         setIsCached(false)
-        setIsFresh(true)
         setArticleCount(json.articleCount ?? 0)
       } catch {
         // silent
@@ -2431,29 +2484,18 @@ export default function Home({
 
   // Auto-trigger silent background refresh when stale (no UI indication).
   //
-  // TWO staleness triggers (belt + braces — fixes "opened the site to
-  // 3-day-old Relevant news"):
-  //   1. `!isFresh` — the server explicitly marked the payload stale.
-  //      12s delay: gives the server's own `after()` background refresh
-  //      time to COMPLETE first, so this /api/refresh call usually finds
-  //      the cache already fresh instead of re-aggregating.
-  //   2. `fetchedAt` older than 10 min — the payload may have CLAIMED to
-  //      be fresh when it was cached (e.g. served by the service worker
-  //      or CDN from a days-old cache entry that said fresh:true at the
-  //      time it was stored). /api/refresh is NOT intercepted by the SW,
-  //      so it always hits the server → reads Firebase directly → swaps
-  //      the real current topics into the UI seconds after load.
-  //      Short 3s delay: the server-side Firebase read is fast (~300ms).
+  // Trigger: `fetchedAt` older than FEED_HEAL_STALE_MS (6 h) — the payload
+  // may have come from a days-old service-worker/CDN entry. /api/refresh is
+  // cache-read only for visitors now (the cron builds rooms), so this is a
+  // rare guard, not a per-visit poll.
   //
-  // No-loop safety: after a successful refresh, isFresh=true AND fetchedAt
-  // updates (breaking the trigger). If the refresh returns the SAME old
-  // fetchedAt (Firebase cache itself is old), the deps don't change, so
-  // the effect never re-fires — at most ONE heal per state change.
-  // Dec 2026 CPU fix: 10 min → 35 min. The server cache TTL is 60 min and
-  // /api/refresh is now cache-first, so a 10-min heal just re-polled Firebase
-  // (and previously re-aggregated) every 10 min per open tab. 35 min still
-  // catches a genuinely stale SW/CDN payload while cutting those calls ~3.5x.
-  const FEED_HEAL_STALE_MS = 35 * 60 * 1000
+  // No-loop safety: if the refresh returns the SAME old fetchedAt (Firebase
+  // cache itself is old), the deps don't change, so the effect never
+  // re-fires — at most ONE heal per state change.
+  // Dec 2026 CPU fix: 10 min → 35 min → 6 h. /api/refresh is now cache-read
+  // only for visitors (the cron builds rooms), so this heal is just a rare
+  // guard for a days-old SW/CDN payload.
+  const FEED_HEAL_STALE_MS = 6 * 60 * 60 * 1000
   const feedAgeMs = fetchedAt ? Date.now() - fetchedAt.getTime() : 0
   const feedTooOld = fetchedAt !== null && feedAgeMs > FEED_HEAL_STALE_MS
   // ── Mesh-freshness guard ──
@@ -2481,8 +2523,8 @@ export default function Home({
     if (loading) return
     if (LOOKS_LIKE_BOT_UA) return
     if (meshRelay && meshHealth().live) return
-    if (!isFresh || feedTooOld) {
-      const delay = feedTooOld && isFresh ? 3000 : 12000
+    if (feedTooOld) {
+      const delay = 3000
       const t = setTimeout(async () => {
         try {
           // Re-check at fire time too: the mesh may have warmed up (or
@@ -2504,7 +2546,6 @@ export default function Home({
           setTopics(json.topics)
           setFetchedAt(new Date(json.fetchedAt))
           setIsCached(false)
-          setIsFresh(true)
           setArticleCount(json.articleCount ?? 0)
         } catch {
           // silent
@@ -2512,7 +2553,7 @@ export default function Home({
       }, delay)
       return () => clearTimeout(t)
     }
-  }, [isFresh, loading, feedTooOld, category, minCoverage, country, meshRelay])
+  }, [loading, feedTooOld, category, minCoverage, country, meshRelay])
 
   const handleClearSearch = () => {
     setSearch('')
@@ -4490,6 +4531,7 @@ function DesktopSectionBlocks({
           topics={chunk}
           onOpenDetail={onOpenDetail}
           onDismiss={onDismiss}
+          autoResolveFirst={i === 0}
         />
       ))}
     </div>
@@ -4512,10 +4554,12 @@ function DesktopSectionBlock({
   topics,
   onOpenDetail,
   onDismiss,
+  autoResolveFirst = false,
 }: {
   topics: TopicArticle[]
   onOpenDetail: (topic: TopicArticle) => void
   onDismiss?: (topic: TopicArticle) => void
+  autoResolveFirst?: boolean
 }) {
   if (topics.length === 0) return null
   // Hero = the chunk's first story WITH an image (the hero needs one).
@@ -4545,6 +4589,7 @@ function DesktopSectionBlock({
         index={0}
         /* The hero is the block's most valuable preview slot on desktop. */
         videoPreview
+        autoResolvePreview={autoResolveFirst}
       />
       <div className="grid grid-cols-2 content-start items-start gap-x-6 gap-y-6">
         {tiles.map((t, i) => (
@@ -4687,10 +4732,11 @@ function MobileTopicLayout({
                     onOpenDetail={onOpenDetail}
                     onDismiss={onDismiss}
                     index={0}
-                    /* Experimental video preview — EVERY chunk's hero
-                       (user: every big card loads on scroll, not just
-                       the top one). */
+                    /* Experimental video preview — every chunk's hero has
+                       the Watch affordance; only the top card auto-resolves
+                       (the rest resolve on hover or tap). */
                     videoPreview
+                    autoResolvePreview={chunkIdx === 0}
                   />
                 </div>
               )}

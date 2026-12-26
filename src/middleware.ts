@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { trackPageHit, flushPages } from '@/lib/usage-meter-edge'
 
 /**
  * Middleware to block spam/bot/AI-crawler requests that waste Vercel
@@ -11,11 +10,8 @@ import { trackPageHit, flushPages } from '@/lib/usage-meter-edge'
  *      the site and burn CPU on uncached SSR + middleware runs.
  *      These bots account for ~8% of CPU usage (middleware tax) per
  *      Vercel analytics.
- *   3. usage-meter (Nov 16, 2026 emergency): count every non-API page
- *      navigation by path class + UA class, flushed to the Firebase
- *      usageMeter/<day> node. Page RENDER CPU is billed by Vercel but
- *      invisible to in-route meters — the counts let tomorrow's audit
- *      price SSR/ISR renders (bot share vs user share vs home vs story).
+ *   3. The per-navigation usage-meter calls were removed (Dec 26, 2026 CPU
+ *      fix): no Firebase meter writes on requests.
  *
  * Blocking AI crawlers is safe — they don't contribute to real user
  * traffic and each request costs ~1-2ms of middleware CPU + the full
@@ -94,20 +90,7 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  // ─ 3. usage-meter: page navigation accounting (API routes meter
-  // themselves via trackRequest; skip here to avoid double counting). ──
-  if (!pathname.startsWith('/api/')) {
-    trackPageHit(pathname, ua)
-    // Rate-limited inside (one tiny PATCH per ~15s); when the window is
-    // closed this is a pure no-op.
-    try {
-      await flushPages()
-    } catch {
-      // never let metering break a navigation
-    }
-  }
-
-  // ─ 4. Home + per-request home render (Dec 26, 2026 CPU fix) ──
+  // ─ 3. Home + per-request home render (Dec 26, 2026 CPU fix) ──
   // Plain GET '/' is now served by the static/ISR '/' page (revalidate 1 h)
   // with no server function on a cache hit. Requests that need a per-request
   // render — search params (?topic= OG previews, ?ref= referral attribution,

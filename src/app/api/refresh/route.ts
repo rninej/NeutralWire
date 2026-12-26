@@ -18,6 +18,7 @@ import {
   DEFAULT_COUNTRY,
 } from '@/lib/country-detect'
 import { firebaseRead, firebaseWrite } from '@/lib/firebase-server'
+import { verifyAdminPassword } from '@/lib/admin-auth'
 import { trimTopicForArchive, snapshotArchived, markSnapshotArchived } from '@/lib/topic-archive'
 import {
   readCustomFeed,
@@ -29,6 +30,8 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 export const maxDuration = 40
+
+const CRON_SECRET = '965977e5d9adca4f90aa6f23b6f95371964ed8793bc735cd'
 // Raised 25 → 40s (Nov 17, 2026): cold instances have no rate-limit memory,
 // so a real user's first /api/refresh after a scale-to-zero re-aggregates
 // synchronously — RSS fetch + parse + cluster of up to 2,000 articles ran
@@ -50,6 +53,15 @@ async function GET$(req: NextRequest) {
   const minCoverage = Math.max(1, Math.min(8, Number(sp.get('minCoverage') || '1')))
   const force = sp.get('force') === '1'
   const countryOverride = sp.get('country') || ''
+  // Dec 26, 2026 CPU fix: normal visitor requests are cache-read only.
+  // Only the cron secret, Vercel cron header, or the admin password may
+  // trigger aggregation.
+  const secret = sp.get('secret') || ''
+  const password = sp.get('password') || ''
+  const privileged =
+    secret === CRON_SECRET ||
+    req.headers.get('x-vercel-cron') === '1' ||
+    (!!password && verifyAdminPassword(password))
 
   // ── CUSTOM SUBTOPIC FEEDS (custom:<topicId>) ──
   // THE WIPE BUG (user-reported "loads for a second, then glitches to
@@ -75,7 +87,7 @@ async function GET$(req: NextRequest) {
     // from custom-topics.ts — /api/refresh must not become a way around
     // it). Budget 18s: images + full source ladder, same as the news
     // route's after() polish pass.
-    if (stale && customTopicCooldownRemaining(topicId) === 0) {
+    if (privileged && stale && customTopicCooldownRemaining(topicId) === 0) {
       beginTail('api/refresh')
       after(async () => {
         try {
@@ -154,9 +166,24 @@ async function GET$(req: NextRequest) {
   // per TTL instead of once per visitor.
   const cached = await readCachedNews(category, country)
   const stale = isStale(cached, category)
-  if (cached && !force) {
+  if (!cached && !privileged) {
+    // Visitor request with no cached room: cheap empty payload, no aggregation.
+    return NextResponse.json({
+      category,
+      country,
+      countryName,
+      topics: [],
+      cached: false,
+      fresh: false,
+      refreshing: false,
+      sourceCount: 0,
+      articleCount: 0,
+      fetchedAt: new Date().toISOString(),
+    })
+  }
+  if (cached && (!force || !privileged)) {
     let backgroundRefresh = false
-    if (stale && !isBotRequest(req) && canRefresh(category, country)) {
+    if (privileged && stale && !isBotRequest(req) && canRefresh(category, country)) {
       backgroundRefresh = true
       beginTail('api/refresh')
       after(async () => {

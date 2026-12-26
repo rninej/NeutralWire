@@ -37,12 +37,11 @@ import { MESH_PATHS, hashMeshNode, type MeshFeedNode } from '@/lib/mesh/mesh-pro
 import { signManifest } from '@/lib/mesh/mesh-sign'
 
 const ROOT = 'newsCache'
-// Dec 2026 CPU fix: on-demand refresh TTL raised 30 → 60 min. Every stale-room
-// view used to launch a full RSS/GDELT re-aggregation (~5-10s CPU each); the
-// news still refreshes within an hour on view, and the cron keeps the main
-// rooms moving in the background.
-const STALE_MS = 60 * 60 * 1000 // 60 minutes — for RSS categories (was 30 min)
-const MYCOUNTRY_STALE_MS = 60 * 60 * 1000 // 60 minutes — GDELT results are stable
+// Dec 26, 2026 CPU fix: on-demand refresh TTL raised 60 min → 3 h to match
+// the cron cadence. /api/news no longer refreshes rooms for visitors; the
+// cron (/api/cron/refresh-all) is the only builder.
+const STALE_MS = 3 * 60 * 60 * 1000 // 3 hours — for RSS categories
+const MYCOUNTRY_STALE_MS = 3 * 60 * 60 * 1000 // 3 hours — GDELT results are stable
 const MIN_REFRESH_GAP_MS = 3 * 60 * 1000 // allow refresh every 3 min
 const FRESHNESS_WINDOW_MS = 48 * 60 * 60 * 1000 // keep topics younger than 48h when merging
 

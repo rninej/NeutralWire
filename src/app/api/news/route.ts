@@ -4,29 +4,16 @@ import { NextRequest, NextResponse } from 'next/server'
 import { after } from 'next/server'
 import type { Category } from '@/lib/news-sources'
 import { NEWS_SOURCES } from '@/lib/news-sources'
-import { aggregateCategory, shortenLongTitles, type TopicArticle } from '@/lib/news-aggregator'
-import { aggregateMyCountryViaGdelt } from '@/lib/gdelt-aggregator'
+import type { TopicArticle } from '@/lib/news-aggregator'
 import {
   readCachedNews,
-  refreshCategory,
   isStale,
-  canRefresh,
   isVirtualCategory,
   CACHE_CONSTANTS,
 } from '@/lib/news-cache'
 import { firebaseRead } from '@/lib/firebase-server'
-import {
-  isSmartPersonalizationOn,
-  readMergedProfile,
-  rankStoriesForProfile,
-  scoreStoryDelta,
-} from '@/lib/interest-engine'
 import { readCustomFeed, fillCustomTopic, customTopicCooldownRemaining, type CustomFeedPayload } from '@/lib/custom-topics'
-import {
-  detectCountryServer,
-  sourcesForCountry,
-  DEFAULT_COUNTRY,
-} from '@/lib/country-detect'
+import { detectCountryServer, DEFAULT_COUNTRY } from '@/lib/country-detect'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -100,70 +87,24 @@ function boostTopics(topics: TopicArticle[], boostMap: Record<string, number>): 
   return scored.map((s) => (s.boost > 0 ? { ...s.topic, boostScore: s.boost } : s.topic))
 }
 
-// ── Interest Engine v2: server-side personalised ranking ──
-// When the client passes ?personalize=<deviceId> (which it does while the
-// smartPersonalization flag is ON), the SHARED country cache is re-ranked
-// against the visitor's learned interest profile BEFORE limit slicing:
-//
-//   score = (N − i) × 2 + interestDelta × 1.5
-//
-// The position term preserves the site's editorial ranking (coverage,
-// local-boost, freshness) as a base; the interest delta (bounded ±70) can
-// lift a strong match from mid-list to the top — the Google-Discover
-// feel — while a cold profile (eventCount < 3) changes nothing at all.
-// A diversity pass demotes stories whose strongest bigram already
-// appeared twice, so one event can't flood the feed.
-//
-// Responses that carry personal data are NEVER CDN-cached (private
-// Cache-Control) — one visitor's ranking must never leak to another.
-async function personalizeTopics(
-  topics: TopicArticle[],
-  personalizeId: string,
-  accountId: string,
-): Promise<{ topics: TopicArticle[]; personalized: boolean }> {
-  if (!personalizeId) return { topics, personalized: false }
-  try {
-    if (!(await isSmartPersonalizationOn())) return { topics, personalized: false }
-    const profile = await readMergedProfile(personalizeId, accountId || null)
-    if (!profile || profile.eventCount < 3) return { topics, personalized: false }
-
-    const now = Date.now()
-    const N = topics.length
-    // Position base preserves the editorial ranking; the interest delta
-    // (bounded ±70, ×1.5) can lift a strong match from mid-list to the top.
-    const positionBase = new Map<string, number>()
-    topics.forEach((t, i) => positionBase.set(t.topicId, (N - i) * 2))
-    const ranked = rankStoriesForProfile(topics, profile, (t) =>
-      (positionBase.get(t.topicId) || 0) + scoreStoryDelta(t, profile, now).score * 1.5,
-    )
-
-    // Tag interesting stories (interestScore + matchedTerms) so the UI can
-    // badge them and the interest stays explainable; then emit in ranked
-    // order via a topicId → tagged-topic map.
-    const tagged = new Map<string, TopicArticle>()
-    for (const t of topics) {
-      const d = scoreStoryDelta(t, profile, now)
-      tagged.set(t.topicId, d.score !== 0 ? { ...t, interestScore: d.score, matchedTerms: d.matchedTerms } : t)
-    }
-    const reordered = ranked.map((r) => tagged.get(r.story.topicId) || r.story)
-    return { topics: reordered, personalized: true }
-  } catch {
-    return { topics, personalized: false } // personalisation must never break news
-  }
-}
-
+/**
+ * Personalisation note (Dec 26, 2026 CPU fix): this route is now purely
+ * shared and CDN-cached. It no longer reads ?personalize / ?acct, never
+ * returns private headers, and never re-ranks per visitor. The browser
+ * fetches its small interest profile from /api/interest/profile and applies
+ * the same scoring locally (lib/interest-score.ts).
+ */
 /**
  * Cache-first news endpoint.
  *
- * Behaviour:
+ * Behaviour (Dec 26, 2026 CPU fix):
  *   1. For virtual categories (`relevant`, `mycountry`), detect the visitor's
  *      country from request headers (server-side, ip-api.com).
  *   2. Read Firebase cache for the (category, country) pair.
- *   3. If fresh: return it (fast).
- *   4. If stale: return the stale cache INSTANTLY and refresh in the
- *      background via `after()` (Fluid Compute keeps the function alive
- *      until the refresh finishes — bounded by maxDuration).
- *   5. If missing: do a synchronous aggregate (one-time per country).
+ *   3. Return the shared public cached payload (public, s-maxage=3600).
+ *   4. Never aggregate and never start a background refresh for a visitor;
+ *      only the cron (/api/cron/refresh-all) builds rooms. Stale rooms
+ *      serve the stale cache. A missing room returns an empty payload.
  *
  * Query params:
  *   - category: 'relevant' | 'mycountry' | 'top' | ... (default 'relevant')
@@ -202,17 +143,6 @@ async function GET$(req: NextRequest) {
 
   const t0 = Date.now()
 
-  // ── bot-gate (Nov 17, 2026 CPU fix) ──
-  // The meter proved the stale-room after() re-aggregation tail was the
-  // #1 in-route CPU burner (474,178 cpuMs on Nov 16, 44% of the total;
-  // 121 tails × ~1.9s CPU each) — and 1,955 of this route's 2,124 hits
-  // were crawler bots. Bots now NEVER trigger the background refresh
-  // (the 3-hour cron keeps rooms fresh anyway) and their responses carry
-  // a long CDN TTL so the Vercel edge serves repeat crawls without
-  // running the function at all. Bots still get the full cached payload —
-  // Googlebot's render needs the feed JSON to index the home page.
-  const botHit = isBotRequest(req)
-
   // Resolve the visitor's country for virtual categories.
   let country = countryOverride
   let countryName = ''
@@ -226,23 +156,6 @@ async function GET$(req: NextRequest) {
     }
   }
 
-  // For non-virtual categories we still pass an empty country — cachePath
-  // ignores it.
-  const countrySourceIds = isVirtualCategory(category)
-    ? sourcesForCountry(country)
-    : []
-
-  // Virtual categories (relevant, mycountry) get MORE topics cached (60)
-  // so infinite scroll has more to load — users were running out of news
-  // when scrolling to the bottom. Non-virtual categories stay at 40.
-  const cacheLimit = isVirtualCategory(category) ? 60 : 40
-
-  // ── Aggregation backend selector ──
-  // `mycountry` uses the GDELT Cloud API (aggregates ALL news outlets for
-  // the visitor's country — thousands of local + national papers, no AI
-  // filtering needed). All other categories use the RSS-based aggregator.
-  const isMyCountry = category === 'mycountry'
-
   // ── Blindspots: special category ──
   // Not aggregated from RSS — instead, reads multiple cached categories
   // (top, world, politics, etc.), filters for topics where ≥80% of
@@ -253,154 +166,53 @@ async function GET$(req: NextRequest) {
     return handleBlindspots(req, limit, minCoverage, slim, offset, t0)
   }
 
-  // ── Interest Engine v2 params ──
-  // personalize=<deviceId> (+ acct=<accountId> when signed in): re-rank the
-  // shared cache against the visitor's learned profile. Only sent by the
-  // client while the smartPersonalization flag is ON — the /debug revert.
-  const personalizeId = (sp.get('personalize') || '').trim().slice(0, 64)
-  const personalizeAcct = (sp.get('acct') || '').trim().slice(0, 64)
-
-  const aggregate = async (): Promise<{
-    topics: TopicArticle[]
-    sourceCount: number
-    articleCount: number
-  }> => {
-    if (isMyCountry) {
-      // GDELT backend for My Country — comprehensive country-specific news
-      const gdeltResult = await aggregateMyCountryViaGdelt(country, cacheLimit)
-      // Shorten long titles (>140 chars) via AI in the background
-      await shortenLongTitles(gdeltResult.topics)
-      return gdeltResult
-    }
-    // RSS backend for all other categories
-    const rssResult = await aggregateCategory(category, {
-      limit: cacheLimit,
-      minCoverage: 1,
-      countrySourceIds,
-      countryCode: country,
-    })
-    return rssResult
-  }
-
   // 1. Try cache first.
-  let cached = await readCachedNews(category, country)
+  const cached = await readCachedNews(category, country)
 
-  // 2. If no cache at all → do one synchronous aggregate.
+  // 2. No cache at all: do NOT aggregate for a visitor (Dec 26, 2026 CPU
+  // fix). Only the cron (/api/cron/refresh-all) builds rooms. Return a
+  // small empty public payload so the CDN absorbs repeat hits.
   if (!cached) {
-    // BOT GATE (Nov 17, 2026 CPU fix — the <6 min/day push): an uncached
-    // room + a crawler = a full 12-20s synchronous RSS/GDELT aggregation
-    // for a visitor who will never read it. The 3h cron keeps the
-    // sitemap-listed rooms cached anyway; any room a bot can find in
-    // this state is one no user has opened either, so skipping costs
-    // nothing. (The client call sites are the same try/catch-wrapped
-    // fetches the /api/refresh bot gate already protects.)
-    if (botHit) {
+    // Bots hitting an uncached room get a tiny 204 (same bot gate as before).
+    if (isBotRequest(req)) {
       return new NextResponse(null, {
         status: 204,
         headers: { 'x-nw-bot-gate': '1', 'Cache-Control': 'no-store' },
       })
     }
-    try {
-      const agg = await aggregate()
-      const payload = {
-        updatedAt: Date.now(),
-        sourceCount: agg.sourceCount,
-        articleCount: agg.articleCount,
-        topics: agg.topics,
-      }
-      void refreshCategory(category, country, async () => Promise.resolve(agg))
-      // Apply the global topic boost (notification likes) to the fresh list.
-      const boostMap = await readTopicBoostMap()
-      const boostedTopics = boostTopics(payload.topics, boostMap)
-      // Interest Engine v2: personalised re-rank of the fresh list (no-op
-      // without ?personalize=… / cold profile / flag off).
-      const personalized = await personalizeTopics(boostedTopics, personalizeId, personalizeAcct)
-      const freshResponse = NextResponse.json({
-        category,
-        country,
-        countryName,
-        topics: applyFilters(personalized.topics, limit, minCoverage, offset, slim),
-        cached: false,
-        fresh: true,
-        sourceCount: payload.sourceCount,
-        articleCount: payload.articleCount,
-        fetchedAt: new Date(payload.updatedAt).toISOString(),
-        ms: Date.now() - t0,
-        personalized: personalized.personalized,
-      })
-      // CDN-cache the fresh aggregate too — repeated hits (bots, SW,
-      // multiple users on the same new category) skip the function — but
-      // NEVER when the response is personalised (per-visitor ranking
-      // must not sit on a shared edge cache).
-      freshResponse.headers.set(
-        'Cache-Control',
-        personalized.personalized
-          ? 'private, max-age=30'
-          : 'public, s-maxage=3600, stale-while-revalidate=86400',
-      )
-      return freshResponse
-    } catch (err) {
-      return NextResponse.json(
-        { error: 'Failed to fetch news', detail: String(err) },
-        { status: 500 },
-      )
-    }
+    const empty = NextResponse.json({
+      category,
+      country,
+      countryName,
+      topics: [],
+      cached: false,
+      fresh: false,
+      refreshing: false,
+      sourceCount: 0,
+      articleCount: 0,
+      fetchedAt: new Date().toISOString(),
+      ms: Date.now() - t0,
+      personalized: false,
+    })
+    empty.headers.set(
+      'Cache-Control',
+      'public, s-maxage=3600, stale-while-revalidate=86400',
+    )
+    return empty
   }
 
-  // 3. Cache exists.
-  // Apply the global topic boost (notification likes) — attach boostScore
-  // + promote a few positions BEFORE offset/limit slicing so deep pages
-  // see the same promoted ordering as page one.
+  // 3. Cache exists. Apply the global topic boost (notification likes) —
+  // attach boostScore + promote a few positions BEFORE offset/limit slicing
+  // so deep pages see the same promoted ordering as page one.
   const boostMap = await readTopicBoostMap()
   const boostedCached = boostTopics(cached.topics, boostMap)
-  // Interest Engine v2: personalised re-rank of the shared cache (no-op
-  // without ?personalize=… / cold profile / flag off).
-  const personalizedCached = await personalizeTopics(boostedCached, personalizeId, personalizeAcct)
-  const truncated = applyFilters(personalizedCached.topics, limit, minCoverage, offset, slim)
-
-  // 4. Refresh if stale — IN THE BACKGROUND, never blocking the response.
-  //
-  // CRITICAL FIX (the "20-second loading animation" bug): this route used
-  // to run a SYNCHRONOUS refresh when the cache was stale on first-page
-  // requests (offset=0). Every visitor then sat through the full RSS fetch
-  // (12s) + AI title shortening + image validation — 12-20s of skeletons
-  // on the homepage and every subtopic section.
-  //
-  // Now the (slightly old) cached news is returned INSTANTLY and the
-  // refresh runs AFTER the response via `after()` (the same mechanism
-  // /api/refresh already uses for archiving + summaries). With Fluid
-  // Compute the function stays alive until the pending work settles
-  // (bounded by maxDuration), so the Firebase cache really is updated.
-  // Freshness for the CURRENT visitor is restored by the client's silent
-  // /api/refresh call a few seconds later (see the auto-refresh effect in
-  // page-client.tsx) — and the next request serves the fresh cache.
-  //
-  // `canRefresh` rate-limits (3 min per category per instance) so a burst
-  // of visitors on a stale category triggers at most one background
-  // refresh per instance, and REFRESH_IN_FLIGHT dedups concurrent ones.
+  const truncated = applyFilters(boostedCached, limit, minCoverage, offset, slim)
   const stale = isStale(cached, category)
-  let backgroundRefresh = false
-  if (stale && !botHit && canRefresh(category, country)) {
-    backgroundRefresh = true
-    // usage-meter: the 30-min-TTL background re-aggregation tail — the
-    // on-demand burner that runs whenever a visitor views a stale room.
-    beginTail('api/news')
-    after(async () => {
-      try {
-        await refreshCategory(category, country, async () => aggregate())
-      } catch (err) {
-        console.warn(`[api/news] background refresh ${category}/${country} failed:`, err)
-      } finally {
-        endTail('api/news')
-      }
-    })
-  }
 
-  // Add CDN cache headers so repeated requests (bots, SW, multiple users)
-  // are served from the Vercel CDN edge cache WITHOUT running the function.
-  // s-maxage=300 (5 min CDN cache), stale-while-revalidate=600 (serve
-  // stale for up to 10 min while revalidating). This cuts function CPU
-  // dramatically — most requests never hit the function.
+  // 4. NEVER refresh on a visitor request (Dec 26, 2026 CPU fix). A stale
+  // room returns its cached payload instantly; the cron rebuilds rooms
+  // every ~3 h. Only cron + admin secret paths call /api/refresh or
+  // /api/cron/refresh-all to aggregate.
   const response = NextResponse.json({
     category,
     country,
@@ -408,31 +220,18 @@ async function GET$(req: NextRequest) {
     topics: truncated,
     cached: true,
     fresh: !stale,
-    // True when a background `after()` refresh was just kicked off — tells
-    // the client (and us, when debugging) that fresher data is coming.
-    refreshing: backgroundRefresh,
+    refreshing: false,
     sourceCount: cached.sourceCount ?? NEWS_SOURCES.length,
     articleCount: cached.articleCount ?? truncated.length,
     fetchedAt: new Date(cached.updatedAt).toISOString(),
     staleMs: stale ? Date.now() - cached.updatedAt : 0,
     cacheTtlMs: CACHE_CONSTANTS.STALE_MS,
     ms: Date.now() - t0,
-    personalized: personalizedCached.personalized,
+    personalized: false,
   })
-  // Personalised responses are browser-private (never edge-cached);
-  // shared responses keep the 5-min CDN cache that keeps CPU near zero.
-  // BOTS get a much longer edge TTL (30 min + 24h SWR): crawl traffic
-  // repeats the same URLs for hours and the payload for a given URL is
-  // identical regardless of who asks, so edge-serving their repeats is
-  // free function-CPU-wise. (A user hitting a URL a bot just warmed sees
-  // data ≤30 min old — within the room's own 30-min TTL anyway.)
   response.headers.set(
     'Cache-Control',
-    personalizedCached.personalized
-      ? 'private, max-age=30'
-      : botHit
-        ? 'public, s-maxage=3600, stale-while-revalidate=86400'
-        : 'public, s-maxage=3600, stale-while-revalidate=86400',
+    'public, s-maxage=3600, stale-while-revalidate=86400',
   )
   return response
 }

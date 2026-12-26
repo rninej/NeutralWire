@@ -42,6 +42,9 @@ interface TopicCardProps {
    *  card with a large image (hero + desktop magazine grid) — each one
    * arms on scroll, throttled by a 2-slot resolution semaphore. */
   videoPreview?: boolean
+  /** True only for the top card on the page: auto-resolve its video preview.
+   *  Other cards wait for hover or tap so scrolling does not resolve every card. */
+  autoResolvePreview?: boolean
 }
 
 // Shared easing curve for card entrances — smooth, slightly fast-out.
@@ -136,7 +139,7 @@ function ImageBadges() {
   )
 }
 
-function TopicCard({ topic, variant = 'default', onOpenDetail, onDismiss, index = 0, videoPreview = false }: TopicCardProps) {
+function TopicCard({ topic, variant = 'default', onOpenDetail, onDismiss, index = 0, videoPreview = false, autoResolvePreview = false }: TopicCardProps) {
   // NOTE: this component is wrapped in React.memo at the bottom of the file.
   // Parent re-renders (search typing, engagement ticks, unrelated state)
   // no longer re-render every card in the feed — topic object identities
@@ -746,7 +749,7 @@ function TopicCard({ topic, variant = 'default', onOpenDetail, onDismiss, index 
           <ImageBadges />
           {/* Experimental video preview — half-volume inline video the
               moment the card is on screen (WATCH chip bottom-left). */}
-          {showVideoPreview && <HeroVideoPreview topicId={topic.topicId} />}
+          {showVideoPreview && <HeroVideoPreview topicId={topic.topicId} autoResolve={autoResolvePreview} />}
         </div>
       )}
 
@@ -832,7 +835,7 @@ function TopicCard({ topic, variant = 'default', onOpenDetail, onDismiss, index 
           <ImageBadges />
           {/* Same experimental preview for non-hero cards with a large
               image (desktop magazine grid). */}
-          {showVideoPreview && <HeroVideoPreview topicId={topic.topicId} />}
+          {showVideoPreview && <HeroVideoPreview topicId={topic.topicId} autoResolve={autoResolvePreview} />}
         </div>
       )}
 

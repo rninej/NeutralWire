@@ -90,6 +90,12 @@ export const maxDuration = 15
 // function cap — past the budget we return (and cache a short-TTL miss).
 const RESOLVE_BUDGET_MS = 10_500
 
+// Dec 26, 2026 CPU fix: found and miss replies are public CDN-cached for
+// 24 h (+ 24 h stale-while-revalidate). The full request URL (path, hl, gl,
+// dead, retry) is the CDN cache key, so each variant gets its own entry.
+const CDN_CACHE = 'public, s-maxage=86400, stale-while-revalidate=86400'
+const DISABLED_CACHE = 'public, s-maxage=300, stale-while-revalidate=300'
+
 // ── Feature flag (Firebase featureFlags/videoWatch, default ON) ──
 let videoFlagMemo: { value: boolean; ts: number } | null = null
 const VIDEO_FLAG_MEMO_MS = 60 * 1000
@@ -203,7 +209,7 @@ async function GET$(
   if (!enabled) {
     return NextResponse.json(
       { ok: false, reason: 'disabled' },
-      { headers: { 'Cache-Control': 'no-store' } },
+      { headers: { 'Cache-Control': DISABLED_CACHE } },
     )
   }
 
@@ -241,7 +247,7 @@ async function GET$(
           (cached.result.ok || !isRetry)
         ) {
           return NextResponse.json(cached.result, {
-            headers: { 'Cache-Control': 'no-store' },
+            headers: { 'Cache-Control': CDN_CACHE },
           })
         }
       }
@@ -260,7 +266,7 @@ async function GET$(
   if (!topic?.title) {
     const miss: VideoResult = { ok: false, reason: 'not-found' }
     void cacheResult(topicId, hl, miss)
-    return NextResponse.json(miss, { headers: { 'Cache-Control': 'no-store' } })
+    return NextResponse.json(miss, { headers: { 'Cache-Control': CDN_CACHE } })
   }
 
   // Shared deadline for the whole resolution.
@@ -294,7 +300,7 @@ async function GET$(
       }
       void cacheResult(topicId, hl, found)
       return NextResponse.json(found, {
-        headers: { 'Cache-Control': 'no-store' },
+        headers: { 'Cache-Control': CDN_CACHE },
       })
     }
   }
@@ -330,7 +336,7 @@ async function GET$(
       }
       void cacheResult(topicId, hl, found, excludeDead)
       return NextResponse.json(found, {
-        headers: { 'Cache-Control': 'no-store' },
+        headers: { 'Cache-Control': CDN_CACHE },
       })
     }
   }
@@ -339,7 +345,7 @@ async function GET$(
   //    same story don't re-scrape.
   const miss: VideoResult = { ok: false, reason: 'no-video' }
   void cacheResult(topicId, hl, miss, excludeDead)
-  return NextResponse.json(miss, { headers: { 'Cache-Control': 'no-store' } })
+  return NextResponse.json(miss, { headers: { 'Cache-Control': CDN_CACHE } })
 }
 
 async function cacheResult(
