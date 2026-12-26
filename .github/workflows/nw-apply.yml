@@ -18,7 +18,8 @@ jobs:
           fetch-depth: 0
       - name: Apply patch
         run: |
-          base64 -d nw-patch.b64 | gunzip > /tmp/cpu.patch
+          cat xz-part.0 xz-part.1 xz-part.2 xz-part.3 xz-part.4 xz-part.5 xz-part.6 > /tmp/nw.xz.b64
+          base64 -d /tmp/nw.xz.b64 | xz -d > /tmp/cpu.patch
           git apply --whitespace=nowarn /tmp/cpu.patch
           git config user.name "freebuff-bot"
           git config user.email "noreply@freebuff.com"
