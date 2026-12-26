@@ -14,11 +14,14 @@ jobs:
           fetch-depth: 0
       - run: |
           set -e
-          cp .github/workflows/refresh-static.yml /tmp/refresh-static.yml
-          python3 -c "import base64,lzma; b=''.join(open('.nw/part.%d'%i).read() for i in range(6)); open('/tmp/zero2.patch','wb').write(lzma.decompress(base64.b64decode(b)))"
+          python3 - <<'PY'
+          import base64, glob, lzma, os, re
+          files = sorted(glob.glob('.nw/part.*'), key=lambda p: int(re.search(r'\.(\d+)$', p).group(1)))
+          b = ''.join(open(p).read() for p in files)
+          open('/tmp/zero2.patch', 'wb').write(lzma.decompress(base64.b64decode(b)))
+          PY
           git apply --whitespace=nowarn /tmp/zero2.patch
           rm -rf .nw
-          rm -f .github/workflows/refresh-static.yml
           git config user.name freebuff
           git config user.email freebuff@example.com
           git add -A
