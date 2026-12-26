@@ -1,16 +1,9 @@
 #!/usr/bin/env node
 /**
  * Build-time static export (Dec 26, 2026 zero-function design).
- *
- * Reads the Firebase RTDB with the service account (Vercel build env or
- * GitHub Actions secret) and writes plain JSON files into public/data/.
- * Pages and the browser then read these files from the CDN — no Vercel
- * function runs on a normal visit.
- *
- * Modes:
- *   - default: direct Firebase REST read (needs FIREBASE_SERVICE_ACCOUNT*)
- *   - STATIC_SOURCE=live: seed from the public live endpoints (no secrets)
- * If no credentials are present the existing public/data files are kept.
+ * Reads Firebase RTDB with the service account and writes public/data/.
+ * Modes: default direct Firebase read; STATIC_SOURCE=live seeds from live
+ * endpoints; without credentials existing public/data is kept locally.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -30,7 +23,6 @@ function write(rel, value) {
   return file
 }
 
-// ── article / topic dedupe (mirror of src/lib/topic-dedupe.ts) ──
 function normLink(url) {
   if (!url || typeof url !== 'string') return ''
   let u = url.trim()
@@ -73,11 +65,6 @@ function dedupeTopic(t) {
     leanRight: right,
   }
 }
-/**
- * One article can belong to one topic only. Topics are ranked (coverage,
- * then newest) and keep their articles; a later topic loses links already
- * owned by another topic, and is dropped if nothing unique remains.
- */
 function dedupeAcrossTopics(allTopics) {
   const ranked = [...allTopics].sort((a, b) => {
     if ((b.coverage || 0) !== (a.coverage || 0)) return (b.coverage || 0) - (a.coverage || 0)
@@ -94,7 +81,7 @@ function dedupeAcrossTopics(allTopics) {
       return !owner || owner === t.topicId
     })
     if ((t.articles || []).length > 0 && filtered.length === 0) {
-      kept.set(t.topicId, null) // all coverage duplicates another topic -> drop
+      kept.set(t.topicId, null)
       continue
     }
     for (const a of filtered) {
@@ -106,7 +93,6 @@ function dedupeAcrossTopics(allTopics) {
   return kept
 }
 
-// ── Firebase service-account REST read ──
 function loadSA() {
   const cands = [process.env.FIREBASE_SERVICE_ACCOUNT, process.env.FIREBASE_SERVICE_ACCOUNT_JSON].filter(Boolean)
   let raw = cands[0] || null
@@ -160,9 +146,9 @@ async function fbRead(token, p) {
   return res.json()
 }
 
-// ── live fallback seed (no secrets needed; one-time baseline) ──
 async function liveJson(pathname) {
-  const res = await fetch(`${API}${pathname}`, { headers: { 'user-agent': 'NeutralWire static export' } })
+  const base = API || 'https://neutralwire.org'
+  const res = await fetch(`${base}${pathname}`, { headers: { 'user-agent': 'NeutralWire static export' } })
   if (!res.ok) return null
   return res.json().catch(() => null)
 }
@@ -184,10 +170,8 @@ async function buildFromLive() {
       if (j?.topics?.length) rooms[`${cat}__${cc}`] = j
     }
   }
-  const allTopicMaps = Object.values(rooms).map((r) => r.topics || [])
-  const allTopics = allTopicMaps.flat()
+  const allTopics = Object.values(rooms).flatMap((r) => r.topics || [])
   const kept = dedupeAcrossTopics(allTopics)
-  // fetch full topic detail for unique kept story ids
   const ids = [...new Set([...kept.values()].filter(Boolean).map((t) => t.topicId))]
   const stories = {}
   for (let i = 0; i < ids.length; i += 8) {
@@ -210,7 +194,6 @@ async function buildFromFirebase(token) {
   const rooms = {}
   for (const [key, payload] of Object.entries(newsCache || {})) {
     if (!payload || !Array.isArray(payload.topics)) continue
-    const isVirt = key.startsWith('relevant__') || key.startsWith('mycountry__')
     const [cat, country] = key.split('__')
     rooms[key] = {
       category: cat,
@@ -288,17 +271,10 @@ async function main() {
     }
   }
   const rooms = applyKept(data.rooms, data.kept)
-
-  // write each room as a static JSON file
   const roomKeys = Object.keys(rooms)
   for (const [key, room] of Object.entries(rooms)) write(`news/${key}.json`, room)
+  for (const [id, story] of Object.entries(data.stories)) write(`stories/${id}.json`, story)
 
-  // stories
-  for (const [id, story] of Object.entries(data.stories)) {
-    write(`stories/${id}.json`, story)
-  }
-
-  // flags with defaults (mirror of src/lib/home-flags.ts)
   const f = data.flags || {}
   const NAV = ['cards', 'classic', 'tabs', 'tiles', 'sheet', 'dock', 'maxipills', 'headerdock', 'tabsarrow', 'cardsarrow']
   const POP = ['smart', 'smart-firstvisit', 'firstvisit', 'off', 'classic']
@@ -316,7 +292,6 @@ async function main() {
   }
   write('flags.json', flags)
 
-  // top news static file (same merge/rank as /api/top-news)
   const CACHE_CATS = ['top', 'world', 'politics', 'business', 'technology', 'science', 'health', 'sports']
   const topPaths = [...CACHE_CATS, 'relevant__GB', 'mycountry__GB', 'relevant__US', 'mycountry__US', 'relevant__IN', 'mycountry__IN']
   const seenIds = new Set()
@@ -336,7 +311,6 @@ async function main() {
   const top = merged.slice(0, 50)
   write('top-news.json', { topics: top, total: top.length, fetchedAt: new Date().toISOString() })
 
-  // archived story ids for sitemaps and story pages
   const archiveIds = Object.keys(data.stories)
   write('manifest.json', {
     updatedAt: new Date().toISOString(),
