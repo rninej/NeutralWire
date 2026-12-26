@@ -234,11 +234,10 @@ export function PwaInstallPromptLegacy({
     if (hasTopicParam) {
       // Small delay so the topic detail renders first
       setTimeout(showIfAllowed, 800)
-    } else if (installMode !== 'native') {
-      // Trigger 2: Samsung/iOS home page — gentle nudge after 3s.
-      // (Native mode waits for beforeinstallprompt instead.)
-      setTimeout(showIfAllowed, 3000)
     }
+    // Dec 26, 2026 fix: no timed popup on the home feed. The install banner
+    // only appears after the visitor scrolls or opens a story, so it never
+    // covers the headlines on first paint.
 
     // ── Trigger 3: scroll past 400px (engagement signal) ──
     let scrollTriggered = false

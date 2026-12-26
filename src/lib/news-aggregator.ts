@@ -21,6 +21,7 @@ import {
   isUsefulSummary,
   significantKeywordSet,
 } from '@/lib/story-quality'
+import { dedupeArticles, dedupeTopic, normalizeArticleLink } from '@/lib/topic-dedupe'
 
 // Re-export for callers that historically imported them from here — ONE
 // implementation lives in the dependency-free lib/story-quality.ts (shared
@@ -359,6 +360,13 @@ function engagementBoost(
   return Math.max(-20, Math.min(20, score))
 }
 
+// High-frequency political names. Sharing only one of these is not proof
+// that two titles are the same event (the "generic Trump story" merge bug).
+const COMMON_ENTITY_WORDS = new Set([
+  'trump', 'biden', 'harris', 'putin', 'zelensky', 'netanyahu', 'musk',
+  'xi', 'starmer', 'modi', 'congress', 'senate', 'white', 'house',
+])
+
 // ---------- Post-clustering near-duplicate merge ----------
 // After clusterTopics, do a SECOND pass to merge topics that are clearly
 // about the same event but were clustered separately (different wording,
@@ -412,14 +420,19 @@ function mergeNearDuplicateTopics(topics: TopicArticle[]): TopicArticle[] {
       for (const w of kwSets[j]) {
         if (kwSets[i].has(w)) shared++
       }
-      // …and at least one NON-generic shared keyword (the asapilf guard)
+      // …and at least one non-generic shared keyword (the asapilf guard)
       let sigShared = false
+      const sharedSig: string[] = []
       for (const w of sigSets[j]) {
         if (sigSets[i].has(w)) {
           sigShared = true
-          break
+          sharedSig.push(w)
         }
       }
+      // A single shared political name (e.g. only "trump") is not enough
+      // evidence that two titles cover the same event.
+      const weakSig =
+        sharedSig.length === 1 && COMMON_ENTITY_WORDS.has(sharedSig[0])
 
       // Merge ONLY if ALL conditions hold:
       //   - Jaccard >= 0.12
@@ -433,7 +446,7 @@ function mergeNearDuplicateTopics(topics: TopicArticle[]): TopicArticle[] {
       // With AND, both titles must share 3+ significant keywords AND have a
       // Jaccard similarity >= 0.12. This catches genuine same-event stories
       // with different wording while rejecting unrelated stories.
-      if (sim >= 0.12 && shared >= 3 && sigShared) {
+      if (sim >= (weakSig ? 0.3 : 0.12) && (weakSig ? shared >= 5 : shared >= 3) && sigShared) {
         mergeIndices.push(j)
         merged[j] = true
       }
@@ -447,13 +460,8 @@ function mergeNearDuplicateTopics(topics: TopicArticle[]): TopicArticle[] {
     // Merge the cluster into a single topic
     const cluster = mergeIndices.map((idx) => topics[idx])
     const allArticles = cluster.flatMap((t) => t.articles || [])
-    // Dedup articles by link
-    const seenLinks = new Set<string>()
-    const dedupArticles = allArticles.filter((a) => {
-      if (seenLinks.has(a.link)) return false
-      seenLinks.add(a.link)
-      return true
-    })
+    // Dedup articles by normalized link, then outlet + title
+    const dedupArticles = dedupeArticles(allArticles)
 
     // Pick the best title (most significant keywords)
     let bestTitleIdx = mergeIndices[0]
@@ -2448,16 +2456,22 @@ function clusterTopics(
       // share {first, time} and Jaccard 0.154 → the unrelated Y story
       // merges into X's cluster (the asapilf Starship/housing bug).
       let sigShared = 0
+      let sharedOnlyCommonEntity = false
       const sigI = sigSets[i]
+      const sharedSig: string[] = []
       for (const w of sigSets[j]) {
-        if (sigI.has(w)) {
-          sigShared = 1
-          break
-        }
+        if (sigI.has(w)) sharedSig.push(w)
+      }
+      sigShared = sharedSig.length
+      if (sigShared === 1 && COMMON_ENTITY_WORDS.has(sharedSig[0])) {
+        sharedOnlyCommonEntity = true
       }
 
       const sim = jaccard(kwSets[i], kwSets[j])
-      if (sim >= JACCARD_THRESHOLD && sigShared > 0) {
+      if (
+        sim >= (sharedOnlyCommonEntity ? 0.3 : JACCARD_THRESHOLD) &&
+        sigShared > 0
+      ) {
         clusterIdx.push(j)
         assigned[j] = true
         continue
@@ -2475,7 +2489,11 @@ function clusterTopics(
           if (shared >= SHARED_KW_THRESHOLD) break
         }
       }
-      if (shared >= SHARED_KW_THRESHOLD && sigShared > 0) {
+      if (
+        shared >= SHARED_KW_THRESHOLD &&
+        sigShared > 0 &&
+        !sharedOnlyCommonEntity
+      ) {
         clusterIdx.push(j)
         assigned[j] = true
       }
@@ -2752,7 +2770,7 @@ export async function aggregateCategory(
     const seen = new Set<string>()
     const dedup: FeedArticle[] = []
     for (const a of all) {
-      const key = a.sourceId + '|' + a.link
+      const key = a.sourceId + '|' + (normalizeArticleLink(a.link) || a.link)
       if (seen.has(key)) continue
       seen.add(key)
       dedup.push(a)
@@ -2771,7 +2789,7 @@ export async function aggregateCategory(
     // near-duplicates that slipped through the initial clustering (same
     // event, different worded titles). See mergeNearDuplicateTopics().
     const clustered = clusterTopics(fresh, (isRelevantMode || isMyCountryMode) ? localSet : new Set())
-    const topics = mergeNearDuplicateTopics(clustered)
+    const topics = mergeNearDuplicateTopics(clustered).map((t) => dedupeTopic(t))
 
     // For `mycountry` mode: use the AI fallback chain to filter + rank
     // topics by country relevance.

@@ -1,12 +1,24 @@
 {
-  "crons": [
+  "rewrites": [
     {
-      "path": "/api/cron/refresh-all",
-      "schedule": "0 5 * * *"
+      "source": "/",
+      "has": [{ "type": "query", "key": "topic" }],
+      "destination": "/share"
     },
     {
-      "path": "/api/cron/digest",
-      "schedule": "0 17 * * *"
+      "source": "/",
+      "has": [{ "type": "query", "key": "ref" }],
+      "destination": "/share"
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "category" }],
+      "destination": "/share"
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "like" }],
+      "destination": "/share"
     }
   ]
 }

@@ -92,7 +92,9 @@ function pickImage(topic: TopicArticle): string | null {
  * so we proxy through our server which fetches the image server-side.
  */
 function proxyImage(url: string): string {
-  return `/api/img?url=${encodeURIComponent(url)}`
+  // Dec 26, 2026 CPU fix: load images directly from the publisher (zero
+  // Vercel function calls). /api/img stays available for blocked images.
+  return url
 }
 
 /**

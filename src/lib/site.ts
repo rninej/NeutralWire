@@ -39,5 +39,6 @@ export function ogImageForTopic(topicId: string): string {
  */
 export function heroImageForUrl(imageUrl: string | null | undefined): string | null {
   if (!imageUrl || typeof imageUrl !== 'string') return null
-  return `/api/img?url=${encodeURIComponent(imageUrl)}`
+  // Direct publisher URL — no Vercel function for crawlers or previews.
+  return imageUrl
 }

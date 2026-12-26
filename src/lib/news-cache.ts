@@ -31,6 +31,7 @@ import { firebaseRead, firebaseWrite } from '@/lib/firebase-server'
 import { meterStage, recordRun, trackStage } from '@/lib/usage-meter'
 import { dropNearDuplicateTopics } from '@/lib/push/story-dedup'
 import { writeTopicIndex } from '@/lib/topic-lookup'
+import { dedupeTopic } from '@/lib/topic-dedupe'
 import type { Category } from '@/lib/news-sources'
 import type { CategoryCachePayload, TopicArticle } from '@/lib/news-aggregator'
 import { MESH_PATHS, hashMeshNode, type MeshFeedNode } from '@/lib/mesh/mesh-protocol'
@@ -154,7 +155,7 @@ export async function readCachedNews(
   if (!payload || !Array.isArray(payload.topics)) return null
   payload.topics = payload.topics.map((t) => {
     if (!t || typeof t !== 'object') return t
-    return {
+    return dedupeTopic({
       ...t,
       imageUrl: typeof t.imageUrl === 'string' && t.imageUrl ? t.imageUrl : null,
       articles: Array.isArray(t.articles)
@@ -164,7 +165,7 @@ export async function readCachedNews(
               : a,
           )
         : [],
-    }
+    })
   })
   return payload
 }

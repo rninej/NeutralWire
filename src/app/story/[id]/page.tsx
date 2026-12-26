@@ -6,7 +6,8 @@ import type { TopicArticle, FeedArticle } from '@/lib/news-aggregator'
 import { isUsefulSummary, isEditionRoundupText } from '@/lib/story-quality'
 import { firebaseRead } from '@/lib/firebase-server'
 import { plainSummaryText, isTemplateSummary } from '@/lib/summary-sections'
-import { generateStorySummaryBounded } from '@/lib/summary-generate'
+import { dedupeTopic } from '@/lib/topic-dedupe'
+import { getRating } from '@/lib/source-ratings'
 import { BiasBar } from '@/components/bias-bar'
 import { StorySummaryLive } from '@/components/story-summary-live'
 import { ShareButtons } from '@/components/share-buttons'
@@ -119,37 +120,12 @@ const getStoryData = cache(
       // best-effort — the page falls back to topic.summary below
     }
 
-    // ── THE INDEXING FIX (Sep 2026) ──
-    // No stored summary → GENERATE IT DURING THIS RENDER (same shared
-    // pipeline as /api/summary, bounded ~8s) instead of shipping a thin
-    // wire snippet and letting the client swap the real summary in AFTER
-    // load. Googlebot saw exactly that "suddenly loads" pattern (initial
-    // HTML ≠ final content + layout shift) and refused to index 27 story
-    // pages. Now the raw HTML ships the complete neutral summary on the
-    // FIRST render; a timeout keeps the generation alive via after() so
-    // it persists and the next ISR regen (≤15 min) has it in the HTML.
-    // The cron refresh pre-generates summaries for new stories too, so
-    // this path is the exception, not the rule.
-    if (!storedSummary) {
-      try {
-        storedSummary = await generateStorySummaryBounded(
-          id,
-          topic.title,
-          (topic.articles || []).slice(0, 12).map((a) => ({
-            title: a.title,
-            description: a.description || '',
-            sourceName: a.sourceName,
-            leaning: a.leaning || '',
-          })),
-          topic.summary || '',
-          8000,
-        )
-      } catch {
-        // never break the page render over summary generation
-      }
-    }
-
-    return { topic, storedSummary }
+    // Summaries are read from storage only. The story page never waits on
+    // an LLM during render (that path returned 500 when AI timed out and
+    // burned Fluid CPU on every crawl). The client StorySummaryLive asks
+    // /api/summary when a summary is missing; the refresh cron also
+    // pre-generates summaries for new stories.
+    return { topic: dedupeTopic(topic), storedSummary }
   },
 )
 
@@ -173,7 +149,7 @@ export async function generateMetadata({
   const candidateSummary = plainSummaryText(storedSummary || topic.summary || '')
   const description =
     (isUsefulSummary(candidateSummary) ? candidateSummary : '').slice(0, 200) ||
-    `How ${topic.articles.length || 'multiple'} outlets across the political spectrum cover this story.`
+    `How ${topic.articles?.length || 'multiple'} outlets across the political spectrum cover this story.`
   // THE NOTIFICATION IMAGE (user request, Sep 2026): the /api/og-image
   // composite — the story's photo with the NEUTRALWIRE banner + the
   // L/C/R bias bar — exactly what push notifications attach. It is now
@@ -350,7 +326,14 @@ export default async function StoryPage({ params }: StoryProps) {
     if (room) permanentRedirect('/')
     notFound()
   }
-  const { topic, storedSummary } = story
+  const topic = dedupeTopic(story.topic)
+  const storedSummary = story.storedSummary
+  const articleCount = topic.articles?.length || 0
+  const leanCounts = {
+    left: topic.articles?.filter((a) => a.leaning === 'left').length || 0,
+    center: topic.articles?.filter((a) => a.leaning === 'center').length || 0,
+    right: topic.articles?.filter((a) => a.leaning === 'right').length || 0,
+  }
 
   // The VISIBLE hero image is the notification composite (photo + NW
   // banner + bias bar) — what the user asked Google to index the story
@@ -411,7 +394,7 @@ export default async function StoryPage({ params }: StoryProps) {
             <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
             <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" />
             <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-            {topic.articles?.length || 0} outlets · one story
+            {articleCount} {articleCount === 1 ? 'outlet' : 'outlets'} · one story
           </span>
           {firstSeen ? (
             <time
@@ -451,39 +434,23 @@ export default async function StoryPage({ params }: StoryProps) {
           {latestSeen && latestSeen !== firstSeen ? (
             <time dateTime={iso(latestSeen)}>· updated {utcDate(latestSeen)}</time>
           ) : null}
-          <span>· {topic.articles?.length || 0} sources</span>
+          <span>· {articleCount} {articleCount === 1 ? 'outlet' : 'outlets'}</span>
         </div>
 
+        {/* Why this story + how the lean labels work */}
+        <p className="mt-3 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+          <strong className="text-foreground">Why this story:</strong>{' '}
+          {articleCount} {articleCount === 1 ? 'outlet' : 'outlets'} covered it
+          {leanCounts.left + leanCounts.center + leanCounts.right > 0
+            ? ` (${leanCounts.left} left, ${leanCounts.center} centre, ${leanCounts.right} right)`
+            : ''}
+          , so comparing their headlines shows the full picture.
+        </p>
         {/* One-tap sharing — plain links, no third-party scripts. */}
         <ShareButtons
           url={storyShareUrl(SITE_URL, id)}
           title={topic.title}
         />
-
-        {/* ── THE Neutral Summary — the exact card the app renders. The
-            summary is generated DURING the render when missing (see
-            getStoryData), so the raw HTML normally ships the complete
-            LLM summary — what Googlebot indexes. ── */}
-        <div className="mt-6">
-          <StorySummaryLive
-            topicId={id}
-            title={topic.title}
-            articles={(topic.articles || []).slice(0, 12).map((a) => ({
-              title: a.title,
-              description: a.description || '',
-              sourceName: a.sourceName,
-              leaning: a.leaning || '',
-            }))}
-            // isUsefulSummary rejects multi-story edition roundups (the France 24
-            // "Also in this edition..." bug) -- a polluted wire snippet must
-            // never render under the Neutral Summary heading, not even for
-            // the seconds before the real summary generates.
-            initialSummary={
-              storedSummary || (isUsefulSummary(topic.summary) ? topic.summary : '')
-            }
-            hasStoredSummary={Boolean(storedSummary)}
-          />
-        </div>
 
         {/* ── Bias breakdown: the bar + percentage chips (the at-a-glance
             answer to "how split is the coverage?") ── */}
@@ -520,24 +487,53 @@ export default async function StoryPage({ params }: StoryProps) {
               How each side frames it
             </h2>
             <span className="text-xs text-muted-foreground">
-              {topic.articles?.length || 0} reports
+              {articleCount} {articleCount === 1 ? 'outlet' : 'outlets'}
             </span>
           </div>
 
+          {articleCount === 0 ? (
+            <div className="rounded-xl border border-dashed border-border p-6 text-center">
+              <p className="text-sm font-semibold">No coverage yet</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                No outlet in our source list has covered this story yet. Check back soon.
+              </p>
+            </div>
+          ) : null}
           <div className="space-y-8">
             {(['left', 'center', 'right'] as const).map((lean) => {
               const arts = byLean[lean]
-              if (!arts.length) return null
               const meta = LEAN_META[lean]
+              const whyLabel =
+                lean === 'left'
+                  ? 'Outlets whose editorial stance generally leans left (rated by Media Bias/Fact Check). The label describes the outlet, not the facts of this story.'
+                  : lean === 'center'
+                    ? 'Outlets with a centre or minimal editorial lean (rated by Media Bias/Fact Check). The label describes the outlet, not the facts of this story.'
+                    : 'Outlets whose editorial stance generally leans right (rated by Media Bias/Fact Check). The label describes the outlet, not the facts of this story.'
+              if (!arts.length) {
+                return (
+                  <div key={lean} className="rounded-xl border border-dashed border-border p-4">
+                    <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em]">
+                      <span className={`h-2 w-2 rounded-full ${meta.dot}`} aria-hidden />
+                      <span className={meta.text}>{meta.label}</span>
+                    </h3>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      No coverage yet — no {lean}-leaning outlet in our source list has reported this story.
+                    </p>
+                  </div>
+                )
+              }
               return (
                 <div key={lean}>
-                  <h3 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em]">
+                  <h3 className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em]">
                     <span className={`h-2 w-2 rounded-full ${meta.dot}`} aria-hidden />
                     <span className={meta.text}>{meta.label}</span>
                     <span className="font-medium text-muted-foreground">
                       {arts.length}
                     </span>
                   </h3>
+                  <p className="mb-3 text-[11px] leading-relaxed text-muted-foreground">
+                    <strong className="font-semibold">Why this label:</strong> {whyLabel}
+                  </p>
                   <ul className="space-y-2.5">
                     {arts.map((a) => (
                       <li
@@ -551,7 +547,13 @@ export default async function StoryPage({ params }: StoryProps) {
                           >
                             {outletInitial(a.sourceName)}
                           </span>
-                          <span className="truncate text-xs font-semibold">
+                          <span
+                            className="truncate text-xs font-semibold"
+                            title={
+                              getRating(a.sourceName || a.sourceId || '')?.explanation ||
+                              'Label shows the outlet\'s general editorial lean, not the facts of this story.'
+                            }
+                          >
                             {a.sourceName || 'Outlet'}
                           </span>
                           {a.iso ? (
@@ -585,6 +587,31 @@ export default async function StoryPage({ params }: StoryProps) {
             })}
           </div>
         </section>
+
+        {/* ── THE Neutral Summary — the exact card the app renders. The
+            summary is generated DURING the render when missing (see
+            getStoryData), so the raw HTML normally ships the complete
+            LLM summary — what Googlebot indexes. ── */}
+        <div className="mt-6">
+          <StorySummaryLive
+            topicId={id}
+            title={topic.title}
+            articles={(topic.articles || []).slice(0, 12).map((a) => ({
+              title: a.title,
+              description: a.description || '',
+              sourceName: a.sourceName,
+              leaning: a.leaning || '',
+            }))}
+            // isUsefulSummary rejects multi-story edition roundups (the France 24
+            // "Also in this edition..." bug) -- a polluted wire snippet must
+            // never render under the Neutral Summary heading, not even for
+            // the seconds before the real summary generates.
+            initialSummary={
+              storedSummary || (isUsefulSummary(topic.summary) ? topic.summary : '')
+            }
+            hasStoredSummary={Boolean(storedSummary)}
+          />
+        </div>
 
         {/* ── CTA into the interactive app — the brand gradient (blue →
             zinc → red, the same spectrum the whole page speaks) ── */}
@@ -629,8 +656,8 @@ export default async function StoryPage({ params }: StoryProps) {
           />
           <p className="text-sm font-bold tracking-tight">{SITE_NAME}</p>
           <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
-            Aggregated from {topic.articles?.length || 0}{' '}
-            {(topic.articles?.length || 0) === 1 ? 'outlet' : 'outlets'} across
+            Aggregated from {articleCount}{' '}
+            {articleCount === 1 ? 'outlet' : 'outlets'} across
             the political spectrum. Headlines stay the property of their
             publishers — links go straight to the source.
           </p>

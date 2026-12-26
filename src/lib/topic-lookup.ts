@@ -33,6 +33,7 @@ import { firebaseRead, firebaseReadShallow, firebaseWrite, firebasePatch } from 
 import { writeSearchIndexEntry } from '@/lib/search-index'
 import { trimTopicForArchive } from '@/lib/topic-archive'
 import type { TopicArticle } from '@/lib/news-aggregator'
+import { dedupeTopic } from '@/lib/topic-dedupe'
 
 /** Keys we check FIRST (cheapest + most likely), before the live listing. */
 const PRIORITY_KEYS = ['top', 'relevant', 'world', 'politics', 'relevant__INT']
@@ -208,7 +209,7 @@ export async function findTopicAnywhere(
     )
     if (archived && (archived.topicId || archived.title)) {
       archivedKnown.add(topicId)
-      return archived
+      return dedupeTopic(archived)
     }
   } catch {
     // silent — continue to live cache
@@ -282,7 +283,8 @@ async function searchKey(
       // static/ISR renders (the write is no-store and would mark them
       // dynamic).
       if (revalidate === undefined) void writeTopicIndex(key, payload.topics)
-      return payload.topics.find((t) => t.topicId === topicId) || null
+      const found = payload.topics.find((t) => t.topicId === topicId)
+      return found ? dedupeTopic(found) : null
     }
   } catch {
     // continue
