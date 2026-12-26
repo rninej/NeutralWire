@@ -15,13 +15,14 @@ jobs:
       - run: |
           set -e
           python3 - <<'PY'
-          import base64, glob, lzma, os, re
+          import base64, glob, lzma, re
           files = sorted(glob.glob('.nw/part.*'), key=lambda p: int(re.search(r'\.(\d+)$', p).group(1)))
           b = ''.join(open(p).read() for p in files)
           open('/tmp/zero2.patch', 'wb').write(lzma.decompress(base64.b64decode(b)))
           PY
           git apply --whitespace=nowarn /tmp/zero2.patch
           rm -rf .nw
+          rm -f .github/workflows/refresh-static.yml
           git config user.name freebuff
           git config user.email freebuff@example.com
           git add -A
