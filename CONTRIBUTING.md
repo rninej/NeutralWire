@@ -57,13 +57,15 @@ AI provider keys, Resend, and other optional integrations are read from environm
 
 ## Testing
 
-Run the test suite before opening a pull request:
+Run the same checks as CI before opening a pull request. The build needs `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` set:
 
 ```bash
-bun run test
+bun test tests
+bunx tsc --noEmit
+NEXT_PUBLIC_VAPID_PUBLIC_KEY=<your public key> VAPID_PRIVATE_KEY=<your private key> bun run build
 ```
 
-Tests live in the `tests/` directory. Add or update tests when you change behaviour, and make sure the whole suite passes. If a test fails for a reason unrelated to your change, say so in the pull request and include the failing test name.
+Tests live in the `tests/` directory at the repository root. Add or update tests when you change behaviour, and make sure the whole suite passes. If a test fails for a reason unrelated to your change, say so in the pull request and include the failing test name.
 
 ## Make a change
 
