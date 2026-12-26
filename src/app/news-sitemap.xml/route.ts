@@ -45,7 +45,7 @@ export const dynamic = 'force-dynamic'
 
 const FRESH_WINDOW_MS = 48 * 60 * 60 * 1000 // Google News sitemap: ≤48h
 const MAX_URLS = 200
-const CDN_CACHE = 'public, s-maxage=900, stale-while-revalidate=3600'
+const CDN_CACHE = 'public, s-maxage=3600, stale-while-revalidate=86400'
 
 /** Scanned first — cheapest + most likely to fill the sitemap alone. */
 const PRIORITY_ROOMS = ['top', 'relevant', 'world', 'politics', 'relevant__INT']
