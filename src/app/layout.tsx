@@ -236,7 +236,6 @@ export default function RootLayout({
             the client builds (category, limit, slim, minCoverage) — the
             preload and the real fetch must be the SAME URL string or the
             browser fetches it twice. */}
-        <link rel="preload" as="fetch" href="/api/news?category=relevant&limit=24&slim=1&minCoverage=1" crossOrigin="anonymous" fetchPriority="high" />
         {/* Preload the icon — used in the header, shown immediately on load */}
         <link rel="preload" as="image" href="/icon-192.png" fetchPriority="high" />
         {/* ── PWA launch gate + splash THEME resolver ──
