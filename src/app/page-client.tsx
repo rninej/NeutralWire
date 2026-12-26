@@ -55,20 +55,13 @@ import type { CountryInfo } from '@/lib/country-detect'
 import { detectCountryClient, detectCountryClientFresh, DEFAULT_COUNTRY } from '@/lib/country-detect'
 import { getDeviceId } from '@/lib/referral'
 import { scoreStoryDelta, type InterestProfile } from '@/lib/interest-score'
+import { dedupeTopic } from '@/lib/topic-dedupe'
 import { trackPageView } from '@/lib/analytics-tracker'
 import { reportInstallMetric, reportActiveMetric, reportAppOpenMetric } from '@/lib/pwa-metrics'
 import { gateAllows, markGate } from '@/lib/client-call-gate'
 import { usePlatform } from '@/lib/use-platform'
-// ── Experimental P2P mesh relay + user-powered cron ──
-import {
-  initMesh,
-  meshGetFeed,
-  meshHealth,
-  meshShutdown,
-  onMeshData,
-} from '@/lib/mesh/mesh-relay'
-import { meshRoomFor } from '@/lib/mesh/mesh-protocol'
-import { startUserCron, stopUserCron } from '@/lib/mesh/user-cron'
+// ── Experimental P2P mesh relay (read-only helper; retired client init) ──
+import { meshGetFeed, meshHealth } from '@/lib/mesh/mesh-relay'
 import { NAV_STYLE_EVENT, readNavOverride, writeNavOverride, announceNavStyle, type NavMode } from '@/lib/nav-override'
 import { restoreGradient } from '@/lib/use-theme-reveal'
 import { archiveTopicsInBackground } from '@/lib/background-archiver'
@@ -612,31 +605,11 @@ export default function Home({
   const [subtopicNav, setSubtopicNav] = useState<NavVariant>(
     initialSubtopicNav ?? 'cards',
   )
+  // Header nav style comes from the server-rendered flag (no per-visit
+  // /api/flags call). A visitor's own saved override still applies instantly.
   useEffect(() => {
-    // The server already rendered the right design, so this fetch is a
-    // safety net (e.g. the SSR Firebase read failed → server fell back to
-    // 'cards'). When the values agree, the functional setState returns the
-    // SAME value → React skips the re-render entirely → no flash.
-    let cancelled = false
-    fetch('/api/flags')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        const v = d?.subtopicNav
-        if (
-          !cancelled &&
-          ['classic', 'tabs', 'tiles', 'sheet', 'dock', 'maxipills', 'headerdock', 'tabsarrow', 'cardsarrow'].includes(v)
-        ) {
-          // Personal override (Account → Feature Flags → "Your header
-          // style") beats the site default — never stomp the visitor's
-          // own choice with the global flag.
-          if (readNavOverride()) return
-          setSubtopicNav((prev) => (prev === v ? prev : (v as NavVariant)))
-        }
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
+    const override = readNavOverride()
+    if (override) setSubtopicNav(override as NavVariant)
   }, [])
 
   // --- Live nav-style changes from Account → Feature Flags ---
@@ -848,48 +821,10 @@ export default function Home({
     olderTopicsRef.current = olderTopics
   }, [olderTopics])
 
-  // ── Experimental mesh features (flags from /debug, SSR-provided) ──
-  // P2P relay: joins the feed room (category + country), elects a relay,
-  // and serves/accepts ECDSA-manifest-verified feed snapshots between
-  // visitors. Never blocks loads — it only ever REPLACES work the server
-  // would have done, and fails closed to the normal path.
-  useEffect(() => {
-    if (!meshRelay) return
-    initMesh({ enabled: true })
-    return () => meshShutdown()
-  }, [meshRelay])
-
-  // User-powered cron: this browser competes for the scheduler lease;
-  // the oldest live visitor triggers refresh/notify jobs when due.
-  useEffect(() => {
-    if (!userCron) return
-    startUserCron()
-    return () => stopUserCron()
-  }, [userCron])
-
-  // ── Mesh data subscription (the silent-swap path) ──
-  // When a VERIFIED snapshot arrives from the mesh — either relayed by a
-  // peer or read directly from Firebase by this tab acting as the room's
-  // relay — swap it into the visible feed exactly like the silent
-  // refetch does (no skeleton, no flash). Room-matched and page-1 only.
-  useEffect(() => {
-    if (!meshRelay) return
-    return onMeshData((room, node) => {
-      const cat = categoryRef.current
-      const myRoom = meshRoomFor(cat, countryRef.current?.code ?? null)
-      if (room !== myRoom) return
-      if (olderTopicsRef.current.length > 0) return
-      const topics = node.topics
-        .filter((t) => t.coverage >= 1)
-        .slice(0, 24)
-        .map((t) => ({ ...t, articles: [] }))
-      if (topics.length === 0) return
-      setTopics(topics)
-      setFetchedAt(new Date(node.updatedAt))
-      setIsCached(true)
-      setArticleCount(node.articleCount ?? 0)
-    })
-  }, [meshRelay])
+  // ── Mesh relay and visitor-powered cron are retired (Dec 26, 2026) ──
+  // Firebase rules deny public reads/writes, so the old meshCron/peers
+  // presence room and mesh rooms only produced 401s on every visit.
+  // No visitor now reads or writes those paths.
 
   // --- User interests + engagement + seen-topics (for personalization) ---
   const [interests, setInterestsState] = useState<string[]>([])
@@ -954,7 +889,9 @@ export default function Home({
     } catch {
       // private mode — no cache
     }
-    if (!devId && !acctId) return
+    // Anonymous visitors use local interests/engagement only — no per-visit
+    // function call. A signed-in account keeps the learned profile in sync.
+    if (!acctId) return
     const params = new URLSearchParams()
     if (devId) params.set('deviceId', devId)
     if (acctId) params.set('acct', acctId)
@@ -1371,6 +1308,16 @@ export default function Home({
     const deviceId = getDeviceId()
     const urlParams = new URLSearchParams(window.location.search)
     const refCode = urlParams.get('ref')
+    const isStandaloneEarly =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true
+    const acctEarly = getAccountId()
+    // A plain first-time browser visit makes ZERO API calls. Only a PWA
+    // launch, a referral link, a signed-in account, or a reader who has
+    // already opened a story runs device/session tracking.
+    let openedCount = 0
+    try { openedCount = parseInt(localStorage.getItem('neutralwire:articles-opened') || '0', 10) || 0 } catch {}
+    const trackingEngaged = isStandaloneEarly || !!refCode || !!acctEarly || openedCount > 0
 
     // ── Analytics: track this page view ──
     // Fire-and-forget beacon to /api/analytics/track. Throttled to once
@@ -1388,8 +1335,9 @@ export default function Home({
     // come from the session ping / country detection instead).
     const hasRefCode = !!refCode
     if (
-      hasRefCode ||
-      gateAllows(GATE_DEVICE_REGISTER, {}, DEVICE_REGISTER_TTL_MS)
+      trackingEngaged &&
+      (hasRefCode ||
+      gateAllows(GATE_DEVICE_REGISTER, {}, DEVICE_REGISTER_TTL_MS))
     ) {
       fetch('/api/referral/track', {
         method: 'POST',
@@ -1418,6 +1366,7 @@ export default function Home({
       ? Intl.DateTimeFormat().resolvedOptions().timeZone || ''
       : ''
     if (
+      trackingEngaged &&
       userTimezone &&
       gateAllows(GATE_SESSION_PING, { tz: userTimezone }, SESSION_PING_TTL_MS)
     ) {
@@ -1453,7 +1402,7 @@ export default function Home({
 
     const pingSession = () => {
       // Don't ping if the tab is hidden — the user isn't actively reading
-      if (document.hidden) return
+      if (!trackingEngaged || document.hidden) return
       fetch('/api/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1479,7 +1428,9 @@ export default function Home({
     }
 
     // Start tracking only when the tab is visible; pause when hidden.
-    if (document.hidden) {
+    if (!trackingEngaged) {
+      // Plain browser visit — no session interval, no /api/session calls.
+    } else if (document.hidden) {
       // Tab started hidden — wait until it's visible to start
     } else {
       startSessionTracking()
@@ -1498,7 +1449,7 @@ export default function Home({
 
     // ── PWA growth metrics (unique-IP install / DAU / app-open) ──
     // 'active' = this IP used NeutralWire today (consent-gated).
-    reportActiveMetric()
+    if (trackingEngaged) reportActiveMetric()
 
     // Detect PWA install and report it.
     const isStandalone =
@@ -1770,7 +1721,7 @@ export default function Home({
   // boost so a few local stories appear in the feed. Capped at <20% of
   // the visible feed so local news is a supplement, not a flood.
   const filteredTopics = React.useMemo(() => {
-    let list = topics
+    let list = topics.map((t) => dedupeTopic(t))
     if (debouncedSearch) {
       // NOV 2026 — "way better" search: token-overlap matching using the
       // SAME rules the server scores with (lib/search-client mirror),
@@ -1901,11 +1852,21 @@ export default function Home({
     const hasInterests = interests.length > 0
     const hasEngagement = Object.keys(engagement).length > 0
     const hasProfile = (interestProfile?.eventCount || 0) >= 3
-    if (
-      debouncedSearch ||
-      (!hasInterests && !hasEngagement && !hasProfile && seenTopicIds.size === 0 && !cityNameLower)
-    ) {
-      return list
+    const hasPersonalization = hasInterests || hasEngagement || hasProfile || seenTopicIds.size > 0 || !!cityNameLower
+    if (debouncedSearch) return list
+    if (!hasPersonalization) {
+      // Default Relevant order: keep the aggregator's order, but move generic
+      // Trump / political-minutiae items to the bottom (the known defect where
+      // unrelated low-value Trump items filled the top of Relevant).
+      if (category !== 'relevant') return list
+      const isMinutiae = (t: TopicArticle): boolean => {
+        const s = ((t.title || '') + ' ' + (t.summary || '')).toLowerCase()
+        if (s.includes('trump')) return true
+        return /\b(poll numbers|approval rating|gop rep|senator says|congressman says)\b/.test(s)
+      }
+      const regular = list.filter((t) => !isMinutiae(t))
+      const minutiae = list.filter((t) => isMinutiae(t))
+      return [...regular, ...minutiae]
     }
 
     // Compute boost for each topic and sort descending. Stable sort
@@ -2191,6 +2152,11 @@ export default function Home({
         })
         if (country && isVirtual) {
           params.set('country', country.code)
+        }
+        if (isCustom) {
+          // Explicit user tap on a custom topic: allow one cache-only-or-fill
+          // request. Plain category reads never trigger server aggregation.
+          params.set('fill', '1')
         }
         // /api/news carries NO per-visitor params (Dec 26, 2026 CPU fix):
         // every caller gets the shared CDN-cached payload. The learned
@@ -2872,6 +2838,19 @@ export default function Home({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
       >
+        {/* Country tab one-line explanation */}
+        {(category === 'mycountry' || category === 'relevant') && (
+          <p className="mb-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+            <strong className="text-foreground">
+              {category === 'mycountry'
+                ? `${country?.name || 'Your country'} tab:`
+                : 'Relevant + local:'}
+            </strong>{' '}
+            {category === 'mycountry'
+              ? `local stories from ${country?.name || 'your country'} outlets, picked from your detected location. Use the country button to change it.`
+              : `world stories plus a few local stories from ${country?.name || 'your detected country'}. This is the tab at the top of the feed.`}
+          </p>
+        )}
         {/* Search bar — expands open with a width + opacity animation.
             Wrapped in AnimatePresence so closing it also animates out
             (collapses + fades) rather than popping away. */}

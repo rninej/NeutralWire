@@ -23,6 +23,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { PremiumDiamond } from '@/components/premium-ui'
 import { isTemplateSummary } from '@/lib/summary-sections'
+import { dedupeArticles } from '@/lib/topic-dedupe'
 import { SummarySkeleton } from '@/components/summary-skeleton'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
@@ -86,6 +87,7 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
   const [summaryError, setSummaryError] = React.useState<string | null>(null)
   const [shared, setShared] = React.useState(false)
   const [imgError, setImgError] = React.useState(false)
+  const [imgUseProxy, setImgUseProxy] = React.useState(false)
   const [askAiOpen, setAskAiOpen] = React.useState(false)
   // Like/dislike state: null = no vote, 'liked' = thumbs up, 'disliked' = thumbs down
   const [likeState, setLikeState] = React.useState<'liked' | 'disliked' | null>(null)
@@ -698,7 +700,8 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
   // feed response didn't include them). This prevents the "sources not
   // showing" bug where the slim response stripped the articles array.
   // displayTopic may be null if the fetch hasn't completed or wasn't needed.
-  const articles = displayTopic?.articles || topic.articles || []
+  const articles = dedupeArticles((displayTopic?.articles || topic.articles || []) as TopicArticle['articles'])
+  const articleCount = articles.length
 
   // Group articles by leaning for display.
   const leftArticles = articles.filter((a) => a.leaning === 'left')
@@ -988,7 +991,7 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
         {/* Header */}
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <Badge variant="secondary" className="text-[10px]">
-            {topic.coverage} {topic.coverage === 1 ? 'source' : 'sources'}
+            {articleCount} {articleCount === 1 ? 'outlet' : 'outlets'}
           </Badge>
           {/* Total articles + distinct newsrooms (like Ground News).
               Only shown for GDELT-sourced topics (mycountry).
@@ -1024,9 +1027,17 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
           </button>
         </div>
 
-        <h1 className="mb-4 text-2xl font-bold leading-tight md:text-3xl">
+        <h1 className="mb-2 text-2xl font-bold leading-tight md:text-3xl">
           {topic.title}
         </h1>
+
+        {/* Why this story — the one-line reason it is in the feed. */}
+        <p className="mb-4 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+          <strong className="text-foreground">Why this story:</strong>{' '}
+          {articleCount > 0
+            ? `${articleCount} ${articleCount === 1 ? 'outlet' : 'outlets'} covered it (${leftArticles.length} left, ${centerArticles.length} centre, ${rightArticles.length} right) — compare their headlines below.`
+            : 'It is in your feed, but no outlet coverage is loaded yet.'}
+        </p>
 
         {/* Image */}
         {showImage && (
@@ -1036,13 +1047,22 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
                 overflow so the image doesn't bleed outside the rounded box
                 during the zoom. */}
             <motion.img
-              src={`/api/img?url=${encodeURIComponent(imageUrl!)}`}
+              src={
+                imgUseProxy
+                  ? `/api/img?url=${encodeURIComponent(imageUrl!)}`
+                  : imageUrl!
+              }
               alt=""
               className="h-full w-full object-cover"
               initial={{ scale: 1.05 }}
               animate={{ scale: 1 }}
               transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-              onError={() => setImgError(true)}
+              // Load directly from the publisher (no Vercel function). Only
+              // fall back to the image proxy when the direct load is blocked.
+              onError={() => {
+                if (!imgUseProxy) setImgUseProxy(true)
+                else setImgError(true)
+              }}
             />
             {/* Corner badges on the hero image: the NW brand mark keeps the
                 bottom-RIGHT corner; the experimental Watch pill owns the
@@ -1116,8 +1136,78 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
               </motion.span>
             ))}
           </div>
+          <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+            <strong className="font-semibold">Why these labels:</strong>{' '}
+            Left, centre and right describe each outlet&apos;s general editorial
+            stance (Media Bias/Fact Check), not the facts of this story.{' '}
+            <a href="/about" className="underline underline-offset-2 hover:text-foreground">
+              How labels work
+            </a>
+          </p>
         </div>
 
+        {/* Sources grouped by leaning */}
+        <div id="all-sources" className="space-y-4 scroll-mt-20">
+          <h2 className="text-sm font-semibold">All Sources</h2>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            <strong className="font-semibold">Why these labels:</strong> the
+            Left / Center / Right label on each outlet shows its general
+            editorial lean from Media Bias/Fact Check. It is not a score of
+            this article. Tap a source name to see its factuality reason.
+          </p>
+
+          {leftArticles.length > 0 && (
+            <SourceGroup
+              label="Left"
+              count={leftArticles.length}
+              color="text-blue-600 dark:text-blue-400"
+              articles={leftArticles}
+            />
+          )}
+          {centerArticles.length > 0 && (
+            <SourceGroup
+              label="Center"
+              count={centerArticles.length}
+              color="text-zinc-600 dark:text-zinc-400"
+              articles={centerArticles}
+            />
+          )}
+          {rightArticles.length > 0 && (
+            <SourceGroup
+              label="Right"
+              count={rightArticles.length}
+              color="text-red-600 dark:text-red-400"
+              articles={rightArticles}
+            />
+          )}
+
+          {/* Explicit no-coverage state for any side that has no outlets yet. */}
+          {leftArticles.length === 0 && centerArticles.length > 0 && (
+            <p className="rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+              No coverage from left-leaning outlets yet.
+            </p>
+          )}
+          {centerArticles.length === 0 && leftArticles.length > 0 && (
+            <p className="rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+              No coverage from centre outlets yet.
+            </p>
+          )}
+          {rightArticles.length === 0 && leftArticles.length > 0 && (
+            <p className="rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+              No coverage from right-leaning outlets yet.
+            </p>
+          )}
+
+          {/* If NO articles loaded at all (after all fetches), show a message. */}
+          {leftArticles.length === 0 && centerArticles.length === 0 && rightArticles.length === 0 && (
+            <div className="rounded-lg border border-dashed border-border p-6 text-center">
+              <p className="text-sm font-semibold text-foreground">No coverage yet</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                No outlet in our source list has reported this story yet.
+              </p>
+            </div>
+          )}
+        </div>
         {/* Neutral in-depth summary — hidden entirely if generation fails.
             Session58 (owner: "remove the writing the summary, it was good
             before"): the interim wire-snippet + "Writing the full summary…"
@@ -1265,48 +1355,7 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
           </Card>
         ) : null}
 
-        {/* Sources grouped by leaning */}
-        <div id="all-sources" className="space-y-4 scroll-mt-20">
-          <h2 className="text-sm font-semibold">All Sources</h2>
 
-          {leftArticles.length > 0 && (
-            <SourceGroup
-              label="Left"
-              count={leftArticles.length}
-              color="text-blue-600 dark:text-blue-400"
-              articles={leftArticles}
-            />
-          )}
-          {centerArticles.length > 0 && (
-            <SourceGroup
-              label="Center"
-              count={centerArticles.length}
-              color="text-zinc-600 dark:text-zinc-400"
-              articles={centerArticles}
-            />
-          )}
-          {rightArticles.length > 0 && (
-            <SourceGroup
-              label="Right"
-              count={rightArticles.length}
-              color="text-red-600 dark:text-red-400"
-              articles={rightArticles}
-            />
-          )}
-
-          {/* If NO articles loaded at all (after all fetches), show a message.
-              This prevents the "All Sources heading with nothing below it" bug. */}
-          {leftArticles.length === 0 && centerArticles.length === 0 && rightArticles.length === 0 && (
-            <div className="rounded-lg border border-dashed border-border p-6 text-center">
-              <p className="text-sm text-muted-foreground">
-                Source details are no longer available for this story.
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                The article may have been archived or the sources have expired.
-              </p>
-            </div>
-          )}
-        </div>
       </div>
 
       {/* Ask AI panel */}
@@ -1654,10 +1703,14 @@ function SourceGroup({
 
   return (
     <div>
-      <div className={cn('mb-2 flex items-center gap-2 text-xs font-semibold uppercase', color)}>
+      <div className={cn('mb-1 flex items-center gap-2 text-xs font-semibold uppercase', color)}>
         {label}
         <span className="text-muted-foreground">({count})</span>
       </div>
+      <p className="mb-2 text-[10px] leading-relaxed text-muted-foreground">
+        Why this label: {label} = outlets with a {label.toLowerCase()} editorial
+        lean (Media Bias/Fact Check).
+      </p>
       <div className="space-y-2">
         {articles.map((a, i) => (
           <motion.a

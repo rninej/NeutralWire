@@ -128,6 +128,7 @@ async function GET$(req: NextRequest) {
       sp.get('slim') === '1',
       offsetFor(sp),
       Date.now(),
+      sp.get('fill') === '1',
     )
   }
 
@@ -294,6 +295,7 @@ async function handleCustomTopic(
   slim: boolean,
   offset: number,
   t0: number,
+  allowFill: boolean = false,
 ) {
   let feed = await readCustomFeed(topicId)
   let filledNow = false
@@ -301,7 +303,14 @@ async function handleCustomTopic(
   let fillFailed = false
   let retryInMs: number | undefined
 
-  if (!feed || !Array.isArray(feed.topics) || feed.topics.length === 0) {
+  // Dec 26, 2026 CPU fix: a visitor GET never triggers a GDELT/AI fill.
+  // The subscribe/create actions and the cron warm custom feeds; a plain
+  // feed read is cache-only. `?fill=1` (the user's own tap on a custom
+  // topic they just added) keeps the one time-boxed first fill.
+  if (
+    allowFill &&
+    (!feed || !Array.isArray(feed.topics) || feed.topics.length === 0)
+  ) {
     // Cooldown check FIRST: a fill that recently ended with nothing parks
     // the topic for 90s (custom-topics.ts). Answering "failed" here —
     // without touching GDELT — is what breaks the client retry storm.
@@ -347,16 +356,9 @@ async function handleCustomTopic(
   }
 
   if (fillStillRunning) {
-    beginTail('api/news')
-    after(async () => {
-      try {
-        await fillStillRunning
-      } catch {}
-      finally {
-        endTail('api/news')
-      }
-    })
-  } else if (feed && filledNow) {
+    // Visitor requests do not wait for a background fill: the custom feed
+    // stays cold until the next explicit fill or cron pass.
+  } else if (feed && filledNow && allowFill) {
     // The sync fill landed (usually the Google News fast path, ~1-2s) —
     // schedule ONE background polish re-fill: full source ladder (pool
     // thumbnails + real publisher URLs), AI relevance filter, image pass.
