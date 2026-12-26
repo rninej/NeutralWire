@@ -1,0 +1,49 @@
+name: Refresh static news data
+
+on:
+  schedule:
+    # Every 3 hours. Runs on GitHub Actions, not on Vercel.
+    - cron: '15 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Refresh news rooms and static data
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "FIREBASE_SERVICE_ACCOUNT secret is not set — nothing to refresh."
+            exit 0
+          fi
+          npx --yes tsx scripts/refresh-news.ts
+          node scripts/export-static-data.mjs
+      - name: Commit refreshed static data
+        run: |
+          if [ -n "$(git status --porcelain public/data)" ]; then
+            git config user.name "neutralwire-refresh"
+            git config user.email "refresh@neutralwire.org"
+            git add -f public/data
+            git commit -m "chore: refresh static news data"
+            git push
+          else
+            echo "no data change"
+          fi

@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { firebaseRead, firebaseReadShallow } from '@/lib/firebase-server'
+import { NextResponse } from 'next/server'
+import { readStaticJson, readStaticManifest } from '@/lib/static-data'
 import { SITE_URL, ogImageForTopic } from '@/lib/site'
 import type { TopicArticle } from '@/lib/news-aggregator'
 
@@ -41,7 +41,8 @@ import type { TopicArticle } from '@/lib/news-aggregator'
  */
 
 export const runtime = 'nodejs'
-export const dynamic = 'force-dynamic'
+export const dynamic = 'force-static'
+export const revalidate = false
 
 const FRESH_WINDOW_MS = 48 * 60 * 60 * 1000 // Google News sitemap: ≤48h
 const MAX_URLS = 200
@@ -77,7 +78,7 @@ interface SitemapTopic {
   ts: number // latestSeen || firstSeen
 }
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   const now = Date.now()
   const seen = new Set<string>()
   const topics: SitemapTopic[] = []
@@ -85,16 +86,14 @@ export async function GET(req: NextRequest) {
 
   try {
     // ── List every live room (shallow — key names only, <1KB) ──
-    const keys = await firebaseReadShallow('newsCache')
+    const keys = readStaticManifest().roomKeys || []
     const rooms = orderRooms(keys.length > 0 ? keys : PRIORITY_ROOMS)
 
     // ── Scan rooms until we have MAX_URLS fresh, deduped stories ──
     for (const room of rooms) {
       if (topics.length >= MAX_URLS) break
       // firebaseRead → ETag-cached: unchanged rooms cost 0 bytes.
-      const payload = await firebaseRead<{ updatedAt?: number; topics?: TopicArticle[] }>(
-        `newsCache/${room}`,
-      )
+      const payload = readStaticJson<{ updatedAt?: number; topics?: TopicArticle[] }>(`news/${room}.json`)
       const roomTopics = payload?.topics
       if (!Array.isArray(roomTopics)) continue
       if (payload?.updatedAt && payload.updatedAt > lastmod) {
@@ -153,12 +152,6 @@ ${urls}
 </urlset>`
 
   const etag = `"nw-news-${lastmod}-${topics.length}"`
-  if (req.headers.get('if-none-match') === etag) {
-    return new NextResponse(null, {
-      status: 304,
-      headers: { ETag: etag, 'Cache-Control': CDN_CACHE },
-    })
-  }
 
   return new NextResponse(xml, {
     headers: {

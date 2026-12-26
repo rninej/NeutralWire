@@ -6,7 +6,6 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { SecretScreenRecorder } from "@/components/secret-screen-recorder";
 import { GatedAnalytics } from "@/components/analytics-gated";
-import { StatsPing } from "@/components/stats-ping";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -674,7 +673,6 @@ html.nw-release #nw-splash{animation:nw-splash-out .18s ease .05s forwards}
         {/* First-party monthly unique visitor counter (cookie-free, always on).
             Sends one ping per browser session to POST /api/stats; the server
             stores only a salted one-way hash. See src/lib/stats.ts. */}
-        <StatsPing />
       </body>
     </html>
   );

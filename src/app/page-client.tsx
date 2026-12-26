@@ -56,6 +56,17 @@ import { detectCountryClient, detectCountryClientFresh, DEFAULT_COUNTRY } from '
 import { getDeviceId } from '@/lib/referral'
 import { scoreStoryDelta, type InterestProfile } from '@/lib/interest-score'
 import { dedupeTopic } from '@/lib/topic-dedupe'
+
+// Zero-function static data files (built by scripts/export-static-data.mjs).
+function staticRoomUrl(category: string, countryCode?: string | null): string {
+  const isVirt = category === 'relevant' || category === 'mycountry'
+  if (!isVirt) return `/data/news/${category}.json`
+  const cc = (countryCode || 'GB').toUpperCase()
+  return `/data/news/${category}__${cc}.json`
+}
+function staticStoryUrl(id: string): string {
+  return `/data/stories/${encodeURIComponent(id)}.json`
+}
 import { trackPageView } from '@/lib/analytics-tracker'
 import { reportInstallMetric, reportActiveMetric, reportAppOpenMetric } from '@/lib/pwa-metrics'
 import { gateAllows, markGate } from '@/lib/client-call-gate'
@@ -1203,7 +1214,7 @@ export default function Home({
           // Archive hits are CDN-cached for 24h by the route — no
           // `no-store` (it would bypass the CDN and re-read Firebase on
           // every retry; 404s are never cached so retries still work).
-          const topicRes = await fetch(`/api/topic/${topicId}`)
+          const topicRes = await fetch(staticStoryUrl(topicId))
           if (!topicRes.ok) {
             // 404 = topic doesn't exist at all, stop retrying
             if (topicRes.status === 404) {
@@ -2203,7 +2214,16 @@ export default function Home({
           // its own network-first-with-5-min-revalidate policy on top,
           // and the stale-feed heal effect (below) still force-refreshes
           // anything older than 10 minutes.
-          const res = await fetch(`/api/news?${params.toString()}`)
+          let res: Response
+          if (isCustom) {
+            res = await fetch(`/api/news?${params.toString()}`)
+          } else {
+            res = await fetch(staticRoomUrl(cat, country?.code || (cat === 'relevant' || cat === 'mycountry' ? 'GB' : '')))
+            if (!res.ok && isVirtual) {
+              const cc = (country?.code || 'GB').toUpperCase()
+              res = await fetch(`/data/news/${cat}__${cc}.json`)
+            }
+          }
           json = (await res.json()) as NewsResponse
           if (reqId !== reqIdRef.current) return
           if (!res.ok || json.error) {
@@ -2248,7 +2268,7 @@ export default function Home({
         // and writes trimmed permanent copies. (The OLD per-topic loop
         // re-downloaded the whole feed room per topic — a top driver of
         // the 6.2GB/month Firebase bill.)
-        archiveTopicsInBackground(allTopics, country?.code, cat)
+        // Archive work runs at build time (scripts/export-static-data.mjs), not per visitor.
 
         // If there's a ?topic= URL param (from a shared link), auto-open
         // that topic's detail view.
@@ -2262,7 +2282,7 @@ export default function Home({
           } else {
             // Search ALL categories via API.
             try {
-              const topicRes = await fetch(`/api/topic/${topicParam}`)
+              const topicRes = await fetch(staticStoryUrl(topicParam))
               if (topicRes.ok) {
                 const topicJson = await topicRes.json()
                 if (topicJson.topic) handleOpenDetailRef.current?.(topicJson.topic)
@@ -2288,7 +2308,8 @@ export default function Home({
               slim: '1',
               country: country.code,
             })
-            const mcRes = await fetch(`/api/news?${mcParams.toString()}`)
+            let mcRes = await fetch(`/data/news/mycountry__${country.code.toUpperCase()}.json`)
+            if (!mcRes.ok) mcRes = await fetch(`/data/news/mycountry__GB.json`)
             if (mcRes.ok) {
               const mcJson: NewsResponse = await mcRes.json()
               if (reqId === reqIdRef.current && mcJson.topics) {
@@ -2419,31 +2440,9 @@ export default function Home({
 
   // --- Background refresh when stale ---
   const bgRefresh = React.useCallback(
-    async (cat: Category, mc: number, country?: CountryInfo | null) => {
-      setRefreshing(true)
-      try {
-        const params = new URLSearchParams({
-          category: cat,
-          limit: '24',
-          slim: '1',
-          minCoverage: String(mc),
-        })
-        if (country && (cat === 'relevant' || cat === 'mycountry')) {
-          params.set('country', country.code)
-        }
-        const res = await fetch(`/api/refresh?${params.toString()}`, { cache: 'no-store' })
-        const json: NewsResponse = await res.json()
-        if (!res.ok || json.error) return
-        if (cat !== categoryRef.current) return
-        setTopics(json.topics)
-        setFetchedAt(new Date(json.fetchedAt))
-        setIsCached(false)
-        setArticleCount(json.articleCount ?? 0)
-      } catch {
-        // silent
-      } finally {
-        setRefreshing(false)
-      }
+    async (_cat: Category, _mc: number, _country?: CountryInfo | null) => {
+      // Static data: no visitor-triggered refresh. A new deploy refreshes the JSON.
+      setRefreshing(false)
     },
     [],
   )
@@ -2463,7 +2462,7 @@ export default function Home({
   // guard for a days-old SW/CDN payload.
   const FEED_HEAL_STALE_MS = 6 * 60 * 60 * 1000
   const feedAgeMs = fetchedAt ? Date.now() - fetchedAt.getTime() : 0
-  const feedTooOld = fetchedAt !== null && feedAgeMs > FEED_HEAL_STALE_MS
+  const feedTooOld = false // static data refresh is build-time only
   // ── Mesh-freshness guard ──
   // While the P2P relay holds verified data newer than its staleness
   // horizon, the MESH owns freshness for this room (the relay polls the
@@ -2489,7 +2488,7 @@ export default function Home({
     if (loading) return
     if (LOOKS_LIKE_BOT_UA) return
     if (meshRelay && meshHealth().live) return
-    if (feedTooOld) {
+    if (false && feedTooOld) {
       const delay = 3000
       const t = setTimeout(async () => {
         try {
@@ -3913,7 +3912,7 @@ function SectionedFeed({
               // prefetch fires for ~7 categories on EVERY page load —
               // with no-store it bypassed the CDN and re-downloaded all
               // 7 full rooms (~630KB) from Firebase per visitor.
-              const res = await fetch(`/api/news?${params.toString()}`)
+              const res = await fetch(`/data/news/${cat}.json`)
               if (!res.ok) return { cat, topics: [] }
               const json = await res.json()
               return { cat, topics: (json.topics || []) as TopicArticle[] }
@@ -4510,7 +4509,7 @@ function DesktopSectionBlocks({
           topics={chunk}
           onOpenDetail={onOpenDetail}
           onDismiss={onDismiss}
-          autoResolveFirst={i === 0}
+          autoResolveFirst={false}
         />
       ))}
     </div>
@@ -4715,7 +4714,7 @@ function MobileTopicLayout({
                        the Watch affordance; only the top card auto-resolves
                        (the rest resolve on hover or tap). */
                     videoPreview
-                    autoResolvePreview={chunkIdx === 0}
+                    autoResolvePreview={false}
                   />
                 </div>
               )}

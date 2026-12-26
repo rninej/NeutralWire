@@ -402,7 +402,7 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
       // If that fails or returns no articles, try fetching from /api/news
       // with slim=0 (no slim = includes articles) for each category.
       try {
-        const res = await fetch(`/api/topic/${encodeURIComponent(topic.topicId)}`)
+        const res = await fetch(`/data/stories/${encodeURIComponent(topic.topicId)}.json`)
         if (!res.ok) return
         const data = await res.json()
         if (cancelled || !data.topic) return
@@ -423,15 +423,16 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
       for (const cat of newsCats) {
         if (cancelled) return
         try {
-          const params = new URLSearchParams({ category: cat, limit: '40', minCoverage: '1' })
-          // For virtual categories, add country
-          if ((cat === 'relevant' || cat === 'mycountry') && country) {
+          let staticRoom = `/data/news/${cat}.json`
+          if (cat === 'relevant' || cat === 'mycountry') {
+            let cc = 'GB'
             try {
-              const parsed = JSON.parse(country)
-              if (parsed?.info?.code) params.set('country', parsed.info.code)
+              const parsed = country ? JSON.parse(country) : null
+              if (parsed?.info?.code) cc = parsed.info.code
             } catch {}
+            staticRoom = `/data/news/${cat}__${cc}.json`
           }
-          const newsRes = await fetch(`/api/news?${params.toString()}`)
+          const newsRes = await fetch(staticRoom)
           if (!newsRes.ok) continue
           const newsData = await newsRes.json()
           const found = (newsData.topics || []).find((t: TopicArticle) => t.topicId === topic.topicId)

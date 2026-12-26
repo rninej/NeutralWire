@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { readHomeFlags } from '@/lib/home-flags'
+import { readStaticFlags } from '@/lib/static-data'
 import { VideoWatchProvider, VideoPreviewProvider } from '@/lib/video-watch'
 import PageClient from '../page-client'
 
@@ -38,7 +38,8 @@ import PageClient from '../page-client'
  * the dynamic page within 5s. Warm-instance regens pay ZERO Firebase
  * reads for the flags (all memoised).
  */
-export const revalidate = 3600 // 1 hour (Dec 26 CPU fix) — bounded regen cost
+export const dynamic = 'force-static'
+export const revalidate = false
 
 const SITE_URL = 'https://neutralwire.org'
 
@@ -70,7 +71,7 @@ export default async function HomeShell() {
   // revalidate 3600: cached Firebase reads, legal during ISR regeneration
   // (no no-store fetch → the route stays static/ISR instead of throwing
   // "Page changed from static to dynamic at runtime").
-  const flags = await readHomeFlags({ revalidate: 3600 })
+  const flags = readStaticFlags()
 
   return (
     <VideoWatchProvider enabled={flags.videoWatch}>

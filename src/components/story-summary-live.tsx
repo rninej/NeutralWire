@@ -50,6 +50,8 @@ interface StorySummaryLiveProps {
   initialSummary: string
   /** True when initialSummary is a STORED LLM summary (no fetch needed). */
   hasStoredSummary: boolean
+  /** Static mode: never call /api/summary on mount (story pages). */
+  autoGenerate?: boolean
 }
 
 type Status = 'static' | 'generating' | 'upgraded' | 'failed'
@@ -60,14 +62,15 @@ export function StorySummaryLive({
   articles,
   initialSummary,
   hasStoredSummary,
+  autoGenerate = true,
 }: StorySummaryLiveProps) {
   const [summary, setSummary] = React.useState(initialSummary)
   const [status, setStatus] = React.useState<Status>(
-    hasStoredSummary ? 'static' : 'generating',
+    hasStoredSummary || !autoGenerate ? 'static' : 'generating',
   )
 
   React.useEffect(() => {
-    if (hasStoredSummary) return
+    if (hasStoredSummary || !autoGenerate) return
     let cancelled = false
     let upgradeTimer: ReturnType<typeof setTimeout> | null = null
     const controller = new AbortController()
