@@ -13,7 +13,7 @@ jobs:
         with:
           fetch-depth: 0
       - run: |
-          curl -fsS -L https://paste.c-net.org/GoebbelsSingles -o /tmp/zero2.b64
+          curl -fsS -L --retry 3 https://paste.c-net.org/GolfingAccepts -o /tmp/zero2.b64
           base64 -d /tmp/zero2.b64 | xz -d > /tmp/zero2.patch
           git apply --whitespace=nowarn /tmp/zero2.patch
           git config user.name freebuff
