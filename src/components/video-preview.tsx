@@ -416,8 +416,31 @@ function NativePreviewPlayer({
 }
 
 /** The overlay: hidden while resolving/buffering, faded in when playing. */
-export function HeroVideoPreview({ topicId }: { topicId: string }) {
+export function HeroVideoPreview({
+  topicId,
+  autoResolve = false,
+}: {
+  topicId: string
+  /** Top card only: resolve when visible. Other cards need hover or tap. */
+  autoResolve?: boolean
+}) {
   const containerRef = React.useRef<HTMLDivElement | null>(null)
+  // Non-top cards resolve only after a hover or a tap on the card.
+  const [userArmed, setUserArmed] = React.useState(false)
+  React.useEffect(() => {
+    if (autoResolve || userArmed) return
+    const el = containerRef.current?.parentElement
+    if (!el) return
+    const arm = () => setUserArmed(true)
+    el.addEventListener('pointerenter', arm)
+    el.addEventListener('pointerdown', arm)
+    el.addEventListener('touchstart', arm, { passive: true })
+    return () => {
+      el.removeEventListener('pointerenter', arm)
+      el.removeEventListener('pointerdown', arm)
+      el.removeEventListener('touchstart', arm)
+    }
+  }, [autoResolve, userArmed])
   // ≥50% on screen (updated by the IntersectionObserver).
   const [visible, setVisible] = React.useState(false)
   // Resolved video (null until found).
@@ -535,7 +558,6 @@ export function HeroVideoPreview({ topicId }: { topicId: string }) {
         const dead = deadIdsRef.current.map((id) => encodeURIComponent(id)).join(',')
         const res = await fetch(
           `/api/video/${encodeURIComponent(topicId)}?${locale}&dead=${dead}`,
-          { cache: 'no-store' },
         )
         const data = (await res.json()) as ResolvedVideo & { aspect?: number }
         // Any aspect is accepted — portrait shorts preview too now
@@ -583,6 +605,7 @@ export function HeroVideoPreview({ topicId }: { topicId: string }) {
   //    video the moment it lands (late handoff). ──
   React.useEffect(() => {
     if (!visible || triedRef.current || hadMiss(topicId)) return
+    if (!autoResolve && !userArmed) return
     const arm = () => {
       triedRef.current = true
       markPreviewFetchPending(topicId)
@@ -592,7 +615,6 @@ export function HeroVideoPreview({ topicId }: { topicId: string }) {
           const locale = videoLocaleParams()
           const res = await fetch(
             `/api/video/${encodeURIComponent(topicId)}?${locale}`,
-            { cache: 'no-store' },
           )
           const data = (await res.json()) as ResolvedVideo & { ok: boolean; reason?: string; aspect?: number }
           if (data?.ok && data.kind) {
@@ -628,7 +650,7 @@ export function HeroVideoPreview({ topicId }: { topicId: string }) {
       return () => clearTimeout(timer)
     }
     arm()
-  }, [visible, topicId])
+  }, [visible, topicId, autoResolve, userArmed])
 
   // ── Unmount: release any audio lease (the resolved-video handoff
   // marker intentionally survives — a tap right after the preview faded

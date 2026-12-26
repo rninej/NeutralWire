@@ -216,6 +216,38 @@ const PROVIDER_COOLDOWN_NODE = '_providerCooldowns'
 const providerCooldowns = new Map<string, number>() // provider → until epoch ms (in-memory)
 let sharedProviderCooldowns: Record<string, number> = {} // loaded from Firebase
 
+// ── PROVIDER FAILURE BREAKER (Dec 26, 2026 CPU fix) ──
+// OpenRouter and Groq failed almost every call while Gemini succeeded.
+// After 3 straight failures, skip that provider for 6 h so summary and
+// aggregation work stops wasting retries.
+const PROVIDER_FAIL_THRESHOLD = 3
+const PROVIDER_BREAKER_MS = 6 * 60 * 60 * 1000
+const providerFailStreak = new Map<string, number>()
+const providerBreakerUntil = new Map<string, number>()
+
+function providerBreakerOpen(provider: string, now = Date.now()): boolean {
+  const until = providerBreakerUntil.get(provider) || 0
+  if (until > now) return true
+  if (until) providerBreakerUntil.delete(provider)
+  return false
+}
+
+function noteProviderCall(provider: string, ok: boolean): void {
+  if (ok) {
+    providerFailStreak.set(provider, 0)
+    return
+  }
+  const n = (providerFailStreak.get(provider) || 0) + 1
+  providerFailStreak.set(provider, n)
+  if (n >= PROVIDER_FAIL_THRESHOLD) {
+    providerBreakerUntil.set(provider, Date.now() + PROVIDER_BREAKER_MS)
+    providerFailStreak.set(provider, 0)
+    console.warn(
+      `[ai] provider breaker OPEN for ${provider} (${PROVIDER_FAIL_THRESHOLD} straight failures; skipping ${Math.round(PROVIDER_BREAKER_MS / 60000)} min)`,
+    )
+  }
+}
+
 function providerCooldownRemaining(provider: string, now = Date.now()): number {
   if (!PROVIDER_ORG_WIDE.has(provider)) return 0
   const until = Math.max(
@@ -1657,7 +1689,8 @@ export async function callVisionAI(
   if (
     GROQ_API_KEY &&
     !isDeprecated(`groq-${GROQ_VISION_MODEL}`) &&
-    providerCooldownRemaining('groq') === 0
+    providerCooldownRemaining('groq') === 0 &&
+    !providerBreakerOpen('groq')
   ) {
     const key = `groq-${GROQ_VISION_MODEL}`
     const limitedUntil = rateLimitedModels.get(key)
@@ -1799,13 +1832,16 @@ async function callGroq(
   model: string,
   maxTokens: number = 400,
 ): Promise<string | null> {
+  if (providerBreakerOpen('groq')) return null
   const t0 = Date.now()
   try {
     const out = await callGroq$(systemPrompt, userPrompt, model, maxTokens)
     trackAiCall('groq', model, Date.now() - t0, !!out)
+    noteProviderCall('groq', !!out)
     return out
   } catch (err) {
     trackAiCall('groq', model, Date.now() - t0, false)
+    noteProviderCall('groq', false)
     throw err
   }
 }
@@ -1985,7 +2021,7 @@ async function callGemini$(
 }
 
 // ---------- OpenRouter ----------
-async function callOpenRouter(
+async function callOpenRouter$(
   systemPrompt: string,
   userPrompt: string,
   useWebSearch: boolean,
@@ -2139,4 +2175,16 @@ async function callOpenRouter(
     }
   }
   return null
+}
+
+async function callOpenRouter(
+  systemPrompt: string,
+  userPrompt: string,
+  useWebSearch: boolean,
+  maxTokens: number = 400,
+): Promise<string | null> {
+  if (providerBreakerOpen('openrouter')) return null
+  const out = await callOpenRouter$(systemPrompt, userPrompt, useWebSearch, maxTokens)
+  noteProviderCall('openrouter', !!out)
+  return out
 }

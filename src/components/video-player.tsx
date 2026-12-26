@@ -845,10 +845,7 @@ export function InlineVideo({ topicId, storyTitle, onClose, initialVideo }: Vide
       const locale = videoLocaleParams()
       const dead = deadIds.length > 0 ? `&dead=${deadIds.map(encodeURIComponent).join(',')}` : ''
       const retry = attempt > 0 ? `&retry=${attempt}` : ''
-      fetch(
-        `/api/video/${encodeURIComponent(topicId)}?${locale}${retry}${dead}`,
-        { cache: 'no-store' },
-      )
+      fetch(`/api/video/${encodeURIComponent(topicId)}?${locale}${retry}${dead}`)
         .then((r) => r.json())
         .then(async (data: VideoApiResponse) => {
           if (cancelled) return

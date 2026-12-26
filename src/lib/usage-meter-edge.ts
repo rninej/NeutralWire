@@ -15,14 +15,15 @@
  * that with Vercel's own per-function CPU graph gives the render share
  * of the 1h/day. Route-level CPU comes from usage-meter.ts.
  *
- * Kill switch: USAGE_METER_OFF=1.
+ * Kill switch: OFF by default (Dec 26, 2026 CPU fix). Set USAGE_METER_OFF=0
+ * to turn it back on; any other value keeps it off.
  */
 
 const DB_URL =
   process.env.FB_DB_URL ||
   'https://neutralwire-aaedf-default-rtdb.europe-west1.firebasedatabase.app'
 
-const OFF = typeof process !== 'undefined' && process.env.USAGE_METER_OFF === '1'
+const OFF = !(typeof process !== 'undefined' && process.env.USAGE_METER_OFF === '0')
 const FLUSH_MIN_INTERVAL_MS = 15_000
 
 const EDGE_INSTANCE_ID =

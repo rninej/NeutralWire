@@ -30,7 +30,10 @@
  * Writes are tiny PATCHes rate-limited to one per 10s per instance —
  * the meter must never become a burner itself.
  *
- * Kill switch: USAGE_METER_OFF=1 disables all Firebase writes.
+ * Kill switch: OFF by default (Dec 26, 2026 CPU fix). Set USAGE_METER_OFF=0
+ * to turn the meter back on; any other value keeps it fully off (no
+ * process.cpuUsage calls, no Firebase meter writes). /api/debug/usage still
+ * reads the stored meter data.
  */
 
 import { firebasePatch, firebaseWrite, getFirebaseStats } from '@/lib/firebase-server'
@@ -42,7 +45,7 @@ const MAX_SLOW_PER_DAY = 80
 const MAX_RUN_RECORDS_PER_ROUTE = 60
 const MAX_LOCAL_DAYS = 2
 
-const OFF = process.env.USAGE_METER_OFF === '1'
+const OFF = process.env.USAGE_METER_OFF !== '0'
 
 /** Stable id for this serverless instance (used as the Firebase child key
  *  so parallel instances accumulate instead of overwriting). */
@@ -209,6 +212,7 @@ function record(
   status: string,
   fb0: number | null,
 ): void {
+  if (OFF) return
   const d = day()
   const r = ensureRoute(d, route)
   r.count++
@@ -254,6 +258,7 @@ export function trackRequest(
   routeKey: string,
   handler: (...args: any[]) => Promise<Response>,
 ): (...args: any[]) => Promise<Response> {
+  if (OFF) return handler
   const safe = keySafe(routeKey)
   return async function metered(this: unknown, ...args: any[]): Promise<Response> {
     const wall0 = Date.now()
@@ -293,11 +298,13 @@ const activeTails = new Map<string, { wall: number; cpu: number | null }>()
  * without this, a 60s maxDuration tail would be invisible to the meter.
  */
 export function beginTail(routeKey: string): void {
+  if (OFF) return
   activeTails.set(keySafe(routeKey), { wall: Date.now(), cpu: cpuNow() })
 }
 
 /** Mark the END of the post-response work; records it under source 'tail'. */
 export function endTail(routeKey: string): void {
+  if (OFF) return
   const safe = keySafe(routeKey)
   const t = activeTails.get(safe)
   if (!t) return
@@ -320,6 +327,7 @@ export function endTail(routeKey: string): void {
 
 /** Accumulate a named stage's time/count under a route. */
 export function trackStage(routeKey: string, stage: string, ms: number, count = 1): void {
+  if (OFF) return
   const d = day()
   const r = ensureRoute(d, keySafe(routeKey))
   const st = keySafe(stage)
@@ -336,6 +344,7 @@ export async function meterStage<T>(
   stage: string,
   fn: () => Promise<T>,
 ): Promise<T> {
+  if (OFF) return fn()
   const t0 = Date.now()
   try {
     return await fn()
@@ -348,6 +357,7 @@ export async function meterStage<T>(
 
 /** One provider HTTP request: provider ('gemini'|'groq'|'openrouter'), model, ms, ok. */
 export function trackAiCall(provider: string, model: string, ms: number, ok: boolean): void {
+  if (OFF) return
   const d = day()
   let p = d.ai[provider]
   if (!p) p = d.ai[provider] = { calls: 0, ok: 0, ms: 0 }
