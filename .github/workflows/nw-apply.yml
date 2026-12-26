@@ -1,0 +1,27 @@
+name: NW apply patch
+
+on:
+  push:
+    branches: [freebuff/cpu-leaks-2]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    if: contains(github.event.head_commit.message, 'NW_PATCH')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: freebuff/cpu-leaks-2
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          base64 -d nw-patch.b64 | gunzip > /tmp/cpu.patch
+          git apply --whitespace=nowarn /tmp/cpu.patch
+          git config user.name "freebuff-bot"
+          git config user.email "noreply@freebuff.com"
+          git add -A
+          git commit -m "Apply CPU leak fixes (NW_PATCH done)"
+          git push origin HEAD:freebuff/cpu-leaks-2
