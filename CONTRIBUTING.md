@@ -55,6 +55,16 @@ Create a local `.env` (never commit it) only for the services you need:
 
 AI provider keys, Resend, and other optional integrations are read from environment variables where used. See the code under `src/lib/` for the exact names.
 
+## Testing
+
+Run the test suite before opening a pull request:
+
+```bash
+bun run test
+```
+
+Tests live in the `tests/` directory. Add or update tests when you change behaviour, and make sure the whole suite passes. If a test fails for a reason unrelated to your change, say so in the pull request and include the failing test name.
+
 ## Make a change
 
 1. Create a branch: `git checkout -b fix/short-description`.
