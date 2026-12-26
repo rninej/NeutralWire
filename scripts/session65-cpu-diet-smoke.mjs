@@ -77,7 +77,7 @@ const checks = [
   ['src/app/api/video/[topicId]/route.ts', 'botGate('],
   ['src/app/home/page.tsx', 'revalidate = 3600'],
   ['src/app/story/[id]/page.tsx', 'revalidate = 604800'],
-  ['src/app/middleware.ts', "NextResponse.rewrite(new URL(`/share${req.nextUrl.search}`"],
+  ['src/middleware.ts', "NextResponse.rewrite(new URL(`/share${req.nextUrl.search}`"],
 ]
 for (const [file, needle] of checks) {
   const src = fs.readFileSync(file, 'utf8')
