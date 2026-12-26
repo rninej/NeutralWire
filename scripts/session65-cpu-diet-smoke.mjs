@@ -31,35 +31,35 @@ for (const [ua, expectedGate] of cases) {
   console.log(`${ok ? 'PASS' : 'FAIL'}  gate=${gated}  ua="${ua.slice(0, 60)}"`)
 }
 
-// ── Part 2: the middleware '/'→'/home' rewrite predicate ──
-// (method GET && pathname '/' && no searchParams && no nw_nav cookie)
-function shouldRewriteHome({ method, pathname, query, cookies }) {
+// ── Part 2: the middleware '/'→'/share' rewrite predicate (Dec 26 CPU diet) ──
+// (method GET && pathname '/' && (search params present || nw_nav cookie))
+// Plain '/' is now the static/ISR home shell and is NOT rewritten.
+function shouldRewriteShare({ method, pathname, query, cookies }) {
   return (
     method === 'GET' &&
     pathname === '/' &&
-    query === '' &&
-    !(cookies || {}).nw_nav
+    (query !== '' || Boolean((cookies || {}).nw_nav))
   )
 }
 
 const navCases = [
-  // MUST rewrite (plain crawls + cookie-less first-time users)
-  { name: 'googlebot plain GET /', method: 'GET', pathname: '/', query: '', cookies: {}, expect: true },
-  { name: 'first-time user GET / (no cookies)', method: 'GET', pathname: '/', query: '', cookies: {}, expect: true },
-  { name: 'returning user, only irrelevant cookie', method: 'GET', pathname: '/', query: '', cookies: { theme: 'x' }, expect: true },
-  // MUST NOT rewrite (dynamic '/' behaviour preserved)
-  { name: '?topic= OG share link', method: 'GET', pathname: '/', query: '?topic=abc', cookies: {}, expect: false },
-  { name: '?ref= referral link', method: 'GET', pathname: '/', query: '?ref=CODE', cookies: {}, expect: false },
-  { name: '?category=top deep link', method: 'GET', pathname: '/', query: '?category=top', cookies: {}, expect: false },
-  { name: 'nw_nav personal header cookie', method: 'GET', pathname: '/', query: '', cookies: { nw_nav: 'tabs' }, expect: false },
+  // MUST NOT rewrite (served by the static/ISR '/' shell)
+  { name: 'googlebot plain GET /', method: 'GET', pathname: '/', query: '', cookies: {}, expect: false },
+  { name: 'first-time user GET / (no cookies)', method: 'GET', pathname: '/', query: '', cookies: {}, expect: false },
+  { name: 'returning user, only irrelevant cookie', method: 'GET', pathname: '/', query: '', cookies: { theme: 'x' }, expect: false },
+  // MUST rewrite to internal /share (per-request metadata / personal header)
+  { name: '?topic= OG share link', method: 'GET', pathname: '/', query: '?topic=abc', cookies: {}, expect: true },
+  { name: '?ref= referral link', method: 'GET', pathname: '/', query: '?ref=CODE', cookies: {}, expect: true },
+  { name: '?category=top deep link', method: 'GET', pathname: '/', query: '?category=top', cookies: {}, expect: true },
+  { name: 'nw_nav personal header cookie', method: 'GET', pathname: '/', query: '', cookies: { nw_nav: 'tabs' }, expect: true },
   { name: 'POST / (never a navigation)', method: 'POST', pathname: '/', query: '', cookies: {}, expect: false },
   { name: 'story page /story/x', method: 'GET', pathname: '/story/x', query: '', cookies: {}, expect: false },
   { name: 'privacy page', method: 'GET', pathname: '/privacy', query: '', cookies: {}, expect: false },
-  { name: 'RSC-style GET / with ?_rsc', method: 'GET', pathname: '/', query: '?_rsc=1', cookies: {}, expect: false },
+  { name: 'RSC-style GET / with ?_rsc', method: 'GET', pathname: '/', query: '?_rsc=1', cookies: {}, expect: true },
 ]
 
 for (const c of navCases) {
-  const rewrote = shouldRewriteHome(c)
+  const rewrote = shouldRewriteShare(c)
   const ok = rewrote === c.expect
   if (!ok) fails++
   console.log(`${ok ? 'PASS' : 'FAIL'}  rewrite=${rewrote}  ${c.name}`)
@@ -75,9 +75,9 @@ const checks = [
   ['src/app/api/news/route.ts', 'x-nw-bot-gate'],
   ['src/app/api/refresh/route.ts', 'botGate('],
   ['src/app/api/video/[topicId]/route.ts', 'botGate('],
-  ['src/app/home/page.tsx', 'revalidate = 900'],
-  ['src/app/story/[id]/page.tsx', 'revalidate = 86400'],
-  ['src/middleware.ts', "NextResponse.rewrite(new URL('/home'"],
+  ['src/app/home/page.tsx', 'revalidate = 3600'],
+  ['src/app/story/[id]/page.tsx', 'revalidate = 604800'],
+  ['src/middleware.ts', "NextResponse.rewrite(new URL(`/share${req.nextUrl.search}`"],
 ]
 for (const [file, needle] of checks) {
   const src = fs.readFileSync(file, 'utf8')

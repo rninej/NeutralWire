@@ -95,7 +95,7 @@ async function GET$(req: NextRequest) {
       generatedAt: new Date().toISOString(),
       topics: result,
     },
-    { headers: { 'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=240' } },
+    { headers: { 'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400' } },
   )
 }
 

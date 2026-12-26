@@ -38,7 +38,7 @@ import PageClient from '../page-client'
  * the dynamic page within 5s. Warm-instance regens pay ZERO Firebase
  * reads for the flags (all memoised).
  */
-export const revalidate = 900 // 15 minutes — see above; bounded regen cost
+export const revalidate = 3600 // 1 hour (Dec 26 CPU fix) — bounded regen cost
 
 const SITE_URL = 'https://neutralwire.org'
 
@@ -67,10 +67,10 @@ export const metadata: Metadata = {
 export default async function HomeShell() {
   // All ten SSR flags in one call (shared module — see home-flags.ts).
   // No cookies(), no searchParams, no dynamic APIs: this stays ISR.
-  // revalidate 900: cached Firebase reads, legal during ISR regeneration
+  // revalidate 3600: cached Firebase reads, legal during ISR regeneration
   // (no no-store fetch → the route stays static/ISR instead of throwing
   // "Page changed from static to dynamic at runtime").
-  const flags = await readHomeFlags({ revalidate: 900 })
+  const flags = await readHomeFlags({ revalidate: 3600 })
 
   return (
     <VideoWatchProvider enabled={flags.videoWatch}>

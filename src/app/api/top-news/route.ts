@@ -93,7 +93,7 @@ async function GET$(req: NextRequest) {
     // ── CDN cache (Fluid CPU) ──
     // This handler reads 17 Firebase cache nodes per request. The data is
     // derived from the same newsCache nodes /api/news serves (which itself
-    // is CDN-cached for 5 min) — so a 2-minute edge cache here is the SAME
+    // is CDN-cached for 1 h) — so a 1-hour edge cache here is the SAME
     // freshness class the feed already delivers, while repeat requests
     // (bots, refreshes, multiple callers) skip the function + all 17 reads.
     // The URL includes limit/slim/country, so each variant caches
@@ -106,7 +106,7 @@ async function GET$(req: NextRequest) {
     })
     response.headers.set(
       'Cache-Control',
-      'public, s-maxage=120, stale-while-revalidate=300',
+      'public, s-maxage=3600, stale-while-revalidate=86400',
     )
     return response
   } catch (err) {

@@ -24,7 +24,7 @@ All example URLs below assume `https://neutralwire.org` (replace with `http://lo
 - **Method:** `GET`
 - **Access:** Public (no API key or admin auth required)
 - **Query parameters:** None
-- **Caching:** `Cache-Control: no-store`
+- **Caching:** `Cache-Control: public, s-maxage=86400, stale-while-revalidate=604800`
 
 Returns the current UTC month's unique visitor count and the all-time total without recording a visit.
 
@@ -84,6 +84,7 @@ curl -X POST https://neutralwire.org/api/stats \
 - **URL:** `/api/news`
 - **Method:** `GET`
 - **Access:** Public (no API key or admin auth required)
+- **Caching:** `Cache-Control: public, s-maxage=3600, stale-while-revalidate=86400` (personalized responses use `private, max-age=30`)
 
 Returns aggregated topics (`TopicArticle[]`) for a news category or custom subtopic.
 
@@ -141,7 +142,7 @@ curl "https://neutralwire.org/api/news?category=world&limit=5&slim=1"
 - **URL:** `/api/v1/feed`
 - **Method:** `GET`
 - **Access:** Public developer API — requires any valid account API key (`Authorization: Bearer nw_...` or `?key=nw_...`; missing/invalid keys return HTTP `401`)
-- **Caching:** `Cache-Control: public, s-maxage=120, stale-while-revalidate=240`
+- **Caching:** `Cache-Control: public, s-maxage=3600, stale-while-revalidate=86400`
 
 ### Query parameters
 
@@ -190,7 +191,7 @@ Error responses return `{ "ok": false, "error": "...", "hint": "..." }` with sta
 - **Access:** Public (no API key or admin auth required)
 - **Query parameters:** None
 - **Content-Type:** `application/rss+xml; charset=utf-8`
-- **Caching:** static ISR route regenerated every 15 minutes (`s-maxage=900`), with an `ETag` response header (`"nw-feed-<updatedAt>"`). Served from the CDN cache without running a server function.
+- **Caching:** static ISR route regenerated every 1 hour (`s-maxage=3600`), with an `ETag` response header (`"nw-feed-<updatedAt>"`). Served from the CDN cache without running a server function.
 
 Emits an RSS 2.0 channel containing up to `30` (`MAX_ITEMS = 30`) topics from the `top` cache (`readCachedNews('top')`), each linking to `https://neutralwire.org/story/<topicId>` with a non-permalink GUID equal to `topicId`.
 

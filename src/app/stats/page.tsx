@@ -9,10 +9,10 @@ import {
 } from 'lucide-react'
 import { getMonthlyHistory, getStats } from '@/lib/stats'
 
-// Static page refreshed by ISR every 5 minutes. The Firebase reads use a
-// cacheable fetch (revalidate 300) so regeneration never marks the page
-// dynamic — a normal visit is served from the CDN without running code.
-export const revalidate = 300
+// Static page refreshed by ISR every 24 hours (Dec 26 CPU fix). The Firebase
+// reads use a cacheable fetch (revalidate 86400) so regeneration never marks
+// the page dynamic — a normal visit is served from the CDN without running code.
+export const revalidate = 86400
 
 export const metadata: Metadata = {
   title: 'Monthly Users — NeutralWire',
@@ -43,8 +43,8 @@ function fmtUpdated(isoDate: string): string {
 
 export default async function StatsPage() {
   const [stats, history] = await Promise.all([
-    getStats(undefined, { revalidate: 300 }),
-    getMonthlyHistory(6, undefined, { revalidate: 300 }),
+    getStats(undefined, { revalidate: 86400 }),
+    getMonthlyHistory(6, undefined, { revalidate: 86400 }),
   ])
   const pastMonths = history.filter((m) => !m.current)
 

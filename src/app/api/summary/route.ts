@@ -36,7 +36,7 @@ export const maxDuration = 15
  * next request — behaviour unchanged.
  */
 function withEdgeCache(res: NextResponse): NextResponse {
-  res.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600')
+  res.headers.set('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=2592000')
   return res
 }
 
@@ -132,7 +132,7 @@ async function POST$(req: NextRequest) {
           },
           {
             headers: {
-              'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=86400',
+              'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=2592000',
             },
           },
         )

@@ -22,7 +22,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 const SITE_URL = 'https://neutralwire.org'
-const CDN_CACHE = 'public, s-maxage=3600, stale-while-revalidate=86400'
+const CDN_CACHE = 'public, s-maxage=21600, stale-while-revalidate=86400'
 
 const CATEGORIES = [
   'relevant',

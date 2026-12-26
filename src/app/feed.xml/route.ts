@@ -10,16 +10,16 @@ import { SITE_URL, SITE_NAME } from '@/lib/site'
  * item and its article URL can never drift apart).
  *
  * ── Static / ISR (CPU fix, Dec 2026) ──
- * The feed is generated as a static ISR route and refreshed every 15
- * minutes, so normal requests (feed readers, Publisher Center crawls) are
- * served from the CDN cache without running a server function. The room
- * read uses a cacheable Firebase fetch (revalidate 900) — legal inside
- * static generation/ISR — instead of a no-store fetch.
+ * The feed is generated as a static ISR route and refreshed every hour
+ * (Dec 26 CPU diet), so normal requests (feed readers, Publisher Center
+ * crawls) are served from the CDN cache without running a server function.
+ * The room read uses a cacheable Firebase fetch (revalidate 3600) — legal
+ * inside static generation/ISR — instead of a no-store fetch.
  */
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-static'
-export const revalidate = 900
+export const revalidate = 3600
 
 const MAX_ITEMS = 30
 
@@ -46,7 +46,7 @@ export async function GET() {
   let updatedAt = Date.now()
 
   try {
-    const payload = await readCachedNews('top', '', { revalidate: 900 })
+    const payload = await readCachedNews('top', '', { revalidate: 3600 })
     updatedAt = payload?.updatedAt || updatedAt
     const topics = (payload?.topics || []).slice(0, MAX_ITEMS)
 

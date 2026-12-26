@@ -63,14 +63,12 @@ import {
  * - `isBasedOn` links every outlet article — provenance / E-E-A-T signal.
  */
 
-// ISR window raised 1 hour → 24 hours (Nov 17, 2026 CPU fix — the
-// "below 6 minutes per day" push): story content is STATIC (a published
-// article cluster never changes; even the neutral summary is a one-time
-// generation), so a 24h window means each distinct story URL re-renders
-// at most once per day no matter how often Googlebot re-crawls it —
-// everything else is served from the CDN cache. Google still gets a
-// fresh render daily; users see identical content.
-export const revalidate = 86400
+// ISR window raised to 7 days (Dec 26, 2026 CPU diet). Story content is
+// STATIC (a published article cluster never changes; even the neutral
+// summary is a one-time generation), so each distinct story URL re-renders
+// at most once per week no matter how often Googlebot re-crawls it —
+// everything else is served from the CDN cache. Users see identical content.
+export const revalidate = 604800
 // On-demand ISR registration: Next.js treats a dynamic route WITHOUT
 // generateStaticParams as fully dynamic and ignores `revalidate`. Returning
 // an empty list prebuilds no story paths, but every story is then generated

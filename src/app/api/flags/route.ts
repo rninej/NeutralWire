@@ -235,9 +235,9 @@ async function GET$() {
   // ── CDN cache (Fluid CPU) ──
   // The memo above already dedupes Firebase reads per warm instance;
   // this header lets the Vercel edge cache serve the (rarely-changing)
-  // flag payload for 15 min WITHOUT invoking the function at all, and
-  // serve it stale for up to 1 h while one background revalidation runs.
-  // This matches the /home ISR window (15 min). The value the user
+  // flag payload for 1 hour WITHOUT invoking the function at all, and
+  // serve it stale for up to 24 h while one background revalidation runs.
+  // This matches the / ISR window (1 h, Dec 26 CPU diet). The value the user
   // actually SEES still comes from the page's SSR — so a flag flip from
   // /debug lands within one ISR window, the same as before. This
   // mount-time fetch is only a fallback for when a feed fetch starts
@@ -264,7 +264,7 @@ async function GET$() {
     },
     {
       headers: {
-        'Cache-Control': 'public, s-maxage=900, stale-while-revalidate=3600',
+        'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
       },
     },
   )

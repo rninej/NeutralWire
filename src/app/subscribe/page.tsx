@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import { SubscribePage } from '@/components/subscribe-page'
 
-export const dynamic = 'force-dynamic'
-export const revalidate = 0
+// Fully static page: no per-request data, so build-time HTML is served from
+// the CDN without running a server function or ISR regeneration.
 
 export const metadata: Metadata = {
   title: 'NeutralWire — completely free',
