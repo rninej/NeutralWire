@@ -60,6 +60,11 @@ export function buildSitemapEntries(
     priority: 0.4,
   })
   entries.push({
+    url: `${base}/extension`,
+    changeFrequency: 'monthly',
+    priority: 0.5,
+  })
+  entries.push({
     url: `${base}/free-ground-news-alternative`,
     lastModified: now,
     changeFrequency: 'weekly',

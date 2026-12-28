@@ -12,6 +12,8 @@ build step, no dependencies.
 | --- | --- |
 | ![Popup with a matched story](screenshots/popup-matched.png) | ![Popup with no match](screenshots/popup-unmatched.png) |
 
+Install page: <https://neutralwire.org/extension>.
+
 ## What it does
 
 - Reads the active tab's URL and title when you open the popup.

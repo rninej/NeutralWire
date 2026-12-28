@@ -53,6 +53,14 @@ The plain-English version of these steps is at
 **Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · shadcn/ui ·
 Framer Motion · Firebase RTDB · Web Push · PWA
 
+## Browser extension
+
+Read any news article on the web and see how left, centre and right outlets
+cover it, without leaving the page. The extension reads only the article you
+are on, keeps no history and sends nothing to a server. Install page:
+[neutralwire.org/extension](https://neutralwire.org/extension). Source, privacy
+notes and build steps: [extension/README.md](extension/README.md).
+
 ## Run locally
 
 ```bash
@@ -143,6 +151,7 @@ Ideas and plans for 2027 are in [ROADMAP.md](ROADMAP.md).
 ## Operations
 
 - `/about` — sources, story grouping, outlet labels and the licence.
+- `/extension` — install page for the browser extension.
 - `/stats` — public monthly unique visitors (from `/api/stats`).
 - `/privacy` — privacy policy.
 - `/debug` — password-gated operations console (analytics, flags, push, mesh).

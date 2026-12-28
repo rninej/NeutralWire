@@ -1,0 +1,257 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import {
+  ArrowLeft,
+  Download,
+  Eye,
+  GitBranch,
+  MousePointerClick,
+  Puzzle,
+  ShieldCheck,
+} from 'lucide-react'
+import { SITE_NAME } from '@/lib/site'
+
+export const metadata: Metadata = {
+  title: `${SITE_NAME} browser extension — left, centre and right on any news article`,
+  description:
+    'The NeutralWire browser extension shows how left, centre and right outlets cover the same story while you read any news article. Free and open source. Works in Firefox 142 or later. It reads only the article you are on, keeps no history and sends nothing to a server.',
+  alternates: { canonical: '/extension' },
+  openGraph: {
+    title: 'NeutralWire browser extension',
+    description:
+      'See how left, centre and right outlets cover the same story while you read any news article. Free and open source.',
+    type: 'website',
+    url: '/extension',
+    siteName: SITE_NAME,
+  },
+}
+
+const FIREFOX_ADDON_URL =
+  'https://addons.mozilla.org/firefox/addon/neutralwire-left-centre-right/'
+const REPO_URL = 'https://github.com/rninej/NeutralWire'
+const SOURCE_URL = `${REPO_URL}/tree/main/extension`
+const SECTION_ICON = 'mt-1 h-5 w-5 shrink-0 text-foreground/70'
+
+function H2({
+  icon,
+  children,
+}: {
+  icon: React.ReactNode
+  children: React.ReactNode
+}) {
+  return (
+    <h2 className="mb-3 mt-10 flex items-center gap-2.5 text-lg font-bold">
+      {icon}
+      {children}
+    </h2>
+  )
+}
+
+function P({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="mb-3 text-sm leading-relaxed text-muted-foreground">
+      {children}
+    </p>
+  )
+}
+
+export default function ExtensionPage() {
+  return (
+    <div className="mx-auto min-h-screen max-w-3xl px-4 py-10 lg:px-6">
+      <Link
+        href="/"
+        className="mb-8 inline-flex items-center gap-2 text-sm text-muted-foreground hover:underline"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to the stories
+      </Link>
+
+      <div className="mb-3 flex items-center gap-3">
+        {/* Plain img: the icon is a static file in public/extension. */}
+        <img
+          src="/extension/icon-128.png"
+          alt=""
+          width={48}
+          height={48}
+          className="h-12 w-12 rounded-xl"
+        />
+        <h1 className="text-2xl font-bold tracking-tight">
+          NeutralWire browser extension
+        </h1>
+      </div>
+      <p className="mb-3 text-sm leading-relaxed text-muted-foreground">
+        Read any news article on the web. Click the NeutralWire icon in your
+        browser. A small popup shows how left, centre and right outlets cover
+        the same story, with outlet counts, a lean bar and headlines.
+      </p>
+      <p className="mb-6 text-sm leading-relaxed text-muted-foreground">
+        NeutralWire does not write the news. The extension shows the same
+        comparison the site shows, without leaving the page you are reading.
+      </p>
+
+      <div className="mb-2">
+        <a
+          href={FIREFOX_ADDON_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 rounded-full bg-foreground px-5 py-3 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+        >
+          <Download className="h-4 w-4" aria-hidden />
+          Add to Firefox
+        </a>
+      </div>
+      <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
+        Free. Firefox 142 or later. The button opens the extension page on
+        Firefox Add-ons. That page goes live when Mozilla finishes its review.
+        Until then, you can load the extension yourself (see below).
+      </p>
+
+      <div className="mt-8 grid gap-6 sm:grid-cols-2">
+        <figure className="mb-0">
+          <img
+            src="/extension/popup-matched.png"
+            alt="NeutralWire popup on a covered article: Left 5, Centre 10, Right 4, with a lean bar and headlines from each side."
+            width={384}
+            height={877}
+            className="h-auto w-full rounded-xl border border-border"
+          />
+          <figcaption className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            A covered article: Left 5, Centre 10, Right 4.
+          </figcaption>
+        </figure>
+        <figure className="mb-0">
+          <img
+            src="/extension/popup-unmatched.png"
+            alt="NeutralWire popup when the story is not in today's snapshot: the page title and a Compare this story on NeutralWire button."
+            width={384}
+            height={304}
+            className="h-auto w-full rounded-xl border border-border"
+          />
+          <figcaption className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            A story that NeutralWire does not cover yet: one click opens a
+            search for the page title.
+          </figcaption>
+        </figure>
+      </div>
+
+      <H2 icon={<Puzzle className={SECTION_ICON} />}>What it does</H2>
+      <P>
+        Open an article on any news site and click the NeutralWire icon. The
+        popup finds the same story in today&apos;s NeutralWire snapshot and
+        shows the left, centre and right split. If NeutralWire has no story for
+        that page yet, the popup opens a NeutralWire search for the page title.
+      </P>
+
+      <H2 icon={<Download className={SECTION_ICON} />}>What it needs</H2>
+      <P>
+        Firefox 142 or later. Click <strong>Add to Firefox</strong> above, then
+        click <strong>Add to Firefox</strong> again on the Firefox Add-ons page.
+        The extension is free and needs no account.
+      </P>
+      <P>
+        Chrome and Edge are not in their stores yet. You can load the same
+        folder yourself in Chrome or Edge 121 or later; the steps are in the
+        repository (
+        <a
+          href={`${SOURCE_URL}#load-it-unpacked-for-testing`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline"
+        >
+          extension/README.md
+        </a>
+        ).
+      </P>
+
+      <H2 icon={<MousePointerClick className={SECTION_ICON} />}>
+        How to load it yourself
+      </H2>
+      <P>
+        You can run the extension from the repository before the Firefox
+        Add-ons page is public. It works the same way; Firefox removes it when
+        Firefox closes.
+      </P>
+      <ol className="mb-3 ml-4 list-decimal space-y-1.5 pl-1 text-sm leading-relaxed text-muted-foreground">
+        <li>
+          Download the repository:{' '}
+          <a
+            href={`${REPO_URL}/archive/refs/heads/main.zip`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            main.zip
+          </a>{' '}
+          (or clone it with git) and unpack it.
+        </li>
+        <li>
+          In Firefox, open{' '}
+          <code className="rounded bg-muted px-1 py-0.5 text-xs">
+            about:debugging#/runtime/this-firefox
+          </code>
+          .
+        </li>
+        <li>
+          Click <strong>Load Temporary Add-on…</strong>.
+        </li>
+        <li>
+          Select <code className="rounded bg-muted px-1 py-0.5 text-xs">extension/manifest.json</code>{' '}
+          in the folder you unpacked.
+        </li>
+        <li>Click the NeutralWire icon in the toolbar on any article.</li>
+      </ol>
+
+      <H2 icon={<ShieldCheck className={SECTION_ICON} />}>Your privacy</H2>
+      <P>
+        The extension reads only the article you are on: the address and the
+        title of the open tab, when you click the icon. It keeps no history. It
+        sends nothing to a server.
+      </P>
+      <P>
+        To find the story, it downloads the same public snapshot file the
+        website uses from neutralwire.org, at most once a day, and keeps a copy
+        on your device so that it works offline. It sends no data about you to
+        NeutralWire or to anyone else. It has no account, no tracking, no ads
+        and no remote code. Read the{' '}
+        <Link href="/privacy" className="underline">
+          privacy policy
+        </Link>{' '}
+        for what the website stores.
+      </P>
+
+      <H2 icon={<Eye className={SECTION_ICON} />}>What the popup shows</H2>
+      <P>
+        For a covered story: the outlet counts for the left, centre and right
+        sides, the lean bar, up to four headlines from each side, and a button
+        to open the full story on neutralwire.org. The options page has one
+        switch: a small green dot on the toolbar icon when the current tab is
+        covered.
+      </P>
+
+      <H2 icon={<GitBranch className={SECTION_ICON} />}>Free and open source</H2>
+      <P>
+        The extension is a small folder of plain JavaScript in the NeutralWire
+        repository, under the MIT licence. It runs the same way in Firefox,
+        Chrome and Edge. Read the code, report a bug or build it yourself.
+      </P>
+      <div className="mt-6 flex flex-wrap gap-3 text-sm">
+        <a
+          href={SOURCE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
+        >
+          Source on GitHub
+        </a>
+        <a
+          href={`${REPO_URL}/issues`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
+        >
+          Open issues
+        </a>
+      </div>
+    </div>
+  )
+}

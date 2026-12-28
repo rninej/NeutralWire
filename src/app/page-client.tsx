@@ -3285,6 +3285,9 @@ export default function Home({
           <Link href="/privacy" className="hover:underline">
             Privacy
           </Link>
+          <Link href="/extension" className="hover:underline">
+            Extension
+          </Link>
         </div>
       </motion.footer>
 
