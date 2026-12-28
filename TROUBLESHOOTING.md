@@ -19,6 +19,7 @@ This guide collects the first checks to try when NeutralWire does not run as exp
 - Confirm that the Firebase configuration in your environment matches the project you intend to use.
 - Check the browser console and the terminal output for permission or network errors.
 - Verify that the database rules in `database.rules.json` allow the read you are testing in your own project.
+- If `FIREBASE_SERVICE_ACCOUNT` is unset, there is no dedicated missing account message. The code falls back to unauthenticated requests, and a failed read logs `[firebase] read <path> failed: HTTP <status>` in the terminal, so search for that line.
 
 ## A page renders but stories are missing
 
