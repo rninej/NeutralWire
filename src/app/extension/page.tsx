@@ -10,6 +10,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { SITE_NAME } from '@/lib/site'
+import { StarOnGitHub } from '@/components/star-on-github'
 
 export const metadata: Metadata = {
   title: `${SITE_NAME} browser extension — left, centre and right on any news article`,
@@ -251,6 +252,7 @@ export default function ExtensionPage() {
         >
           Open issues
         </a>
+        <StarOnGitHub className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 font-medium hover:bg-muted" />
       </div>
     </div>
   )
