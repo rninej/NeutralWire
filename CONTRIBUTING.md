@@ -55,6 +55,18 @@ Create a local `.env` (never commit it) only for the services you need:
 
 AI provider keys, Resend, and other optional integrations are read from environment variables where used. See the code under `src/lib/` for the exact names.
 
+## Testing
+
+Run the same checks as CI before opening a pull request. The build needs `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` set:
+
+```bash
+bun test tests
+bunx tsc --noEmit
+NEXT_PUBLIC_VAPID_PUBLIC_KEY=<your public key> VAPID_PRIVATE_KEY=<your private key> bun run build
+```
+
+Tests live in the `tests/` directory at the repository root. Add or update tests when you change behaviour, and make sure the whole suite passes. If a test fails for a reason unrelated to your change, say so in the pull request and include the failing test name.
+
 ## Make a change
 
 1. Create a branch: `git checkout -b fix/short-description`.
