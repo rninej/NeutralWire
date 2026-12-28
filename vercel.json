@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/search",
+      "destination": "/"
+    },
+    {
       "source": "/",
       "has": [{ "type": "query", "key": "topic" }],
       "destination": "/share"

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NeutralWire settings</title>
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body class="options">
+    <main class="card">
+      <h1>NeutralWire</h1>
+      <p class="lead">See how left, centre and right outlets cover the story you are reading.</p>
+
+      <div class="row">
+        <label class="row-text" for="showBadge">
+          <strong>Show a badge on the toolbar icon</strong>
+          <span>Shows a small green dot when the current tab’s story is covered.</span>
+        </label>
+        <input class="switch" type="checkbox" id="showBadge" role="switch" />
+      </div>
+      <p class="status" id="status" aria-live="polite"></p>
+
+      <p class="note">
+        The extension reads the static snapshot files from
+        <a href="https://neutralwire.org" target="_blank" rel="noopener noreferrer">neutralwire.org</a>
+        at most once a day and keeps them on this device. No tracking, no analytics, no other hosts.
+      </p>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>
