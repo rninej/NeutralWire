@@ -163,6 +163,17 @@ export default function DataPage() {
         </a>
         .
       </P>
+      <P>
+        Also on Hugging Face:{' '}
+        <a
+          href="https://huggingface.co/datasets/neutralwire/neutralwire-open-data"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline"
+        >
+          neutralwire-open-data
+        </a>
+      </P>
     </div>
   )
 }

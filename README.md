@@ -38,6 +38,18 @@ the outlet labels.
 
 ![Monthly users page](docs/screenshots/stats.jpg)
 
+## Open data
+
+The site's open data is free to reuse under CC BY 4.0. The code is under MIT.
+
+- [Open data page](https://neutralwire.org/data) explains the fields, the
+  licence, and what the outlet rating means.
+- [open-data.json](https://neutralwire.org/data/open-data.json) is the full
+  dataset as one plain JSON file.
+- [neutralwire-open-data on Hugging Face](https://huggingface.co/datasets/neutralwire/neutralwire-open-data)
+  has the same dataset as `open-data.json`, plus `outlets.csv` and `stories.csv`
+  for spreadsheets and tools.
+
 ## How it works
 
 1. News is collected from public sources (GDELT, RSS feeds, news APIs).
