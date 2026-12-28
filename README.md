@@ -118,6 +118,28 @@ Ideas and plans for 2027 are in [ROADMAP.md](ROADMAP.md).
 - [CHANGELOG.md](CHANGELOG.md) — release notes.
 - [LICENSE](LICENSE) — MIT License, copyright rninej.
 
+## Search engines
+
+- **IndexNow** tells **Bing, Yandex, Seznam and Naver** about new or changed
+  story pages. The key file is `public/cea575ad3a77752b0b469f0e7c57acd3.txt`
+  (32 hex chars) and is served at
+  `https://neutralwire.org/cea575ad3a77752b0b469f0e7c57acd3.txt`.
+- The ping runs in GitHub Actions only, never on Vercel and never at request
+  time. The last step of `.github/workflows/refresh-static.yml` runs
+  `node scripts/indexnow-ping.mjs --since HEAD~1` after it pushes refreshed
+  static data. The script POSTs the changed story URLs (and the two landing
+  pages if their source changed) to `https://api.indexnow.org/indexnow`.
+  HTTP 200 or 202 means accepted.
+- To ping by hand: `node scripts/indexnow-ping.mjs --urls /story/<id> --dry-run`
+  first, then run it without `--dry-run`.
+- `/sitemap.xml` lists the home page, the static pages, the two landing pages
+  (`/free-ground-news-alternative`, `/compare-left-centre-right-news`),
+  category pages and up to 100 recent stories. `public/robots.txt` points at
+  `/sitemap.xml` and `/news-sitemap.xml`.
+- Story pages set a canonical URL (`/story/<id>`) and use
+  `/share/story/<id>.png` as the first `og:image`. Those PNG files are built
+  by `scripts/generate-share-cards.mjs` during `prebuild`.
+
 ## Operations
 
 - `/about` — sources, story grouping, outlet labels and the licence.

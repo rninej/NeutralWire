@@ -37,6 +37,7 @@ jobs:
           npx --yes tsx scripts/refresh-news.ts
           node scripts/export-static-data.mjs
       - name: Commit refreshed static data
+        id: commit
         run: |
           if [ -n "$(git status --porcelain public/data)" ]; then
             git config user.name "neutralwire-refresh"
@@ -44,6 +45,13 @@ jobs:
             git add -f public/data
             git commit -m "chore: refresh static news data"
             git push
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
           else
             echo "no data change"
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
           fi
+      # Tell IndexNow (Bing, Yandex, Seznam, Naver) about story URLs that
+      # changed in the commit we just pushed. No Vercel function is involved.
+      - name: Ping IndexNow for changed URLs
+        if: steps.commit.outputs.pushed == 'true'
+        run: node scripts/indexnow-ping.mjs --since HEAD~1
