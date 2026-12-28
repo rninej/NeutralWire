@@ -1721,6 +1721,16 @@ export default function Home({
     return () => clearTimeout(t)
   }, [search])
 
+  // --- Search deep link: /search?q=<text> ---
+  // The NeutralWire browser extension opens this URL when a story is not in
+  // today's snapshot. Runs once on mount; the search itself stays client-side.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('q')?.trim()
+    if (!q) return
+    setSearch(q)
+    setShowSearch(true)
+  }, [])
+
   // --- Filter topics locally for instant feedback ---
   // For the "relevant" tab (default), we also apply a personalization
   // boost based on the user's selected interests + per-sector engagement
