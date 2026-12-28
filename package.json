@@ -13,7 +13,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:reset": "prisma migrate reset",
-    "prebuild": "node scripts/export-static-data.mjs"
+    "prebuild": "node scripts/export-static-data.mjs && node scripts/generate-share-cards.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
