@@ -125,6 +125,7 @@ describe('buildSitemapEntries', () => {
     expect(urls).toContain('https://neutralwire.org/privacy')
     expect(urls).toContain('https://neutralwire.org/stats')
     expect(urls).toContain('https://neutralwire.org/extension')
+    expect(urls).toContain('https://neutralwire.org/data')
     expect(urls).toContain('https://neutralwire.org/free-ground-news-alternative')
     expect(urls).toContain('https://neutralwire.org/compare-left-centre-right-news')
     expect(urls).toContain('https://neutralwire.org/?category=world')
