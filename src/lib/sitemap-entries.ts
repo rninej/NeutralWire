@@ -59,6 +59,18 @@ export function buildSitemapEntries(
     changeFrequency: 'daily',
     priority: 0.4,
   })
+  entries.push({
+    url: `${base}/free-ground-news-alternative`,
+    lastModified: now,
+    changeFrequency: 'weekly',
+    priority: 0.8,
+  })
+  entries.push({
+    url: `${base}/compare-left-centre-right-news`,
+    lastModified: now,
+    changeFrequency: 'daily',
+    priority: 0.8,
+  })
 
   for (const cat of opts.categories) {
     entries.push({
