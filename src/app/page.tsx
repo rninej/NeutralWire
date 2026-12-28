@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { readStaticFlags } from '@/lib/static-data'
 import { VideoWatchProvider, VideoPreviewProvider } from '@/lib/video-watch'
+import { StarOnGitHub } from '@/components/star-on-github'
 import PageClient from './page-client'
 
 /**
@@ -61,6 +63,15 @@ export default async function HomePage() {
           notifRaiseFix={flags.notifRaiseFix}
           smartPersonalization={flags.smartPersonalization}
         />
+        {/* Quiet second row of the site footer: open data and GitHub star. */}
+        <footer className="-mt-2 bg-muted/30 pb-4">
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-center gap-3 px-4 text-center text-xs text-muted-foreground lg:px-6">
+            <Link href="/data" className="hover:underline">
+              Open data
+            </Link>
+            <StarOnGitHub />
+          </div>
+        </footer>
       </VideoPreviewProvider>
     </VideoWatchProvider>
   )

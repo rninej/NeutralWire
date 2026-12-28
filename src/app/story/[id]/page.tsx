@@ -10,6 +10,7 @@ import { getRating } from '@/lib/source-ratings'
 import { BiasBar } from '@/components/bias-bar'
 import { StorySummaryLive } from '@/components/story-summary-live'
 import { ShareButtons } from '@/components/share-buttons'
+import { StarOnGitHub } from '@/components/star-on-github'
 import { storyCardPath } from '@/lib/share-card'
 import { storyShareUrl } from '@/lib/share'
 import {
@@ -605,9 +606,11 @@ export default async function StoryPage({ params }: StoryProps) {
             the political spectrum. Headlines stay the property of their
             publishers — links go straight to the source.
           </p>
-          <nav className="flex items-center gap-4 text-xs text-muted-foreground">
+          <nav className="flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground">
             <a href="/" className="font-medium hover:underline">Today&apos;s top stories</a>
             <a href="/privacy" className="hover:underline">Privacy policy</a>
+            <a href="/data" className="hover:underline">Open data</a>
+            <StarOnGitHub />
           </nav>
         </div>
       </footer>

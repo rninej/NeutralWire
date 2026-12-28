@@ -9,6 +9,7 @@ import {
   GitBranch,
   Mail,
 } from 'lucide-react'
+import { StarOnGitHub } from '@/components/star-on-github'
 
 export const metadata: Metadata = {
   title: 'How NeutralWire works — NeutralWire',
@@ -120,6 +121,7 @@ export default function AboutPage() {
         >
           Open issues
         </a>
+        <StarOnGitHub className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 font-medium hover:bg-muted" />
       </div>
 
       <H2 icon={<Mail className={SECTION_ICON} />}>Contact</H2>
