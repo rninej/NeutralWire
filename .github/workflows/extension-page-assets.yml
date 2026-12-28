@@ -1,0 +1,77 @@
+name: Extension page assets (temporary)
+
+on:
+  push:
+    branches: [feat/extension-page]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Add extension page images and footer link
+        run: |
+          node - <<'NODE'
+          const fs = require('fs')
+
+          // 1. Copy the popup screenshots and icon from the extension folder to public/.
+          fs.mkdirSync('public/extension', { recursive: true })
+          const copies = [
+            ['extension/screenshots/popup-matched.png', 'public/extension/popup-matched.png'],
+            ['extension/screenshots/popup-unmatched.png', 'public/extension/popup-unmatched.png'],
+            ['extension/icons/icon-128.png', 'public/extension/icon-128.png'],
+          ]
+          for (const [from, to] of copies) {
+            if (!fs.existsSync(from)) throw new Error('missing source file: ' + from)
+            fs.copyFileSync(from, to)
+          }
+
+          // 2. Add a quiet "Extension" link to the footer in page-client.tsx.
+          const file = 'src/app/page-client.tsx'
+          const src = fs.readFileSync(file, 'utf8')
+          const anchor = [
+            '          <Link href="/privacy" className="hover:underline">',
+            '            Privacy',
+            '          </Link>',
+            '        </div>',
+            '      </motion.footer>',
+          ].join('\n')
+          const replacement = [
+            '          <Link href="/privacy" className="hover:underline">',
+            '            Privacy',
+            '          </Link>',
+            '          <Link href="/extension" className="hover:underline">',
+            '            Extension',
+            '          </Link>',
+            '        </div>',
+            '      </motion.footer>',
+          ].join('\n')
+          const first = src.indexOf(anchor)
+          if (first === -1) {
+            if (!src.includes('href="/extension"')) throw new Error('footer anchor not found')
+            console.log('footer link already present in ' + file)
+          } else if (src.indexOf(anchor, first + 1) !== -1) {
+            throw new Error('footer anchor is not unique')
+          } else {
+            fs.writeFileSync(file, src.replace(anchor, replacement))
+            console.log('patched footer in ' + file)
+          }
+          NODE
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/extension src/app/page-client.tsx
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "chore: add extension page images and footer link"
+            git push origin HEAD:feat/extension-page
+          fi
