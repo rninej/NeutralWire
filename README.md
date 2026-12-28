@@ -2,7 +2,7 @@
 
 **See how left, centre and right outlets spin the same story — side by side.**
 
-Translations: [العربية](docs/README.ar.md) · [Deutsch](docs/README.de.md) · [한국어](docs/README.ko.md) · [简体中文](docs/README.zh.md) · [Português](docs/README.pt.md) · [日本語](docs/README.ja.md) · [اردو](docs/README.ur.md)
+Translations: [العربية](docs/README.ar.md) · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Italiano](docs/README.it.md) · [한국어](docs/README.ko.md) · [简体中文](docs/README.zh.md) · [Português](docs/README.pt.md) · [日本語](docs/README.ja.md) · [اردو](docs/README.ur.md)
 
 [![Live site](https://img.shields.io/badge/live-neutralwire.org-blue)](https://neutralwire.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -100,6 +100,10 @@ Ideas and plans for 2027 are in [ROADMAP.md](ROADMAP.md).
 - [@sahithib20](https://github.com/sahithib20) wrote the [German quick start](https://github.com/rninej/NeutralWire/pull/52).
 - [@mantrinay](https://github.com/mantrinay) wrote the [guide to adding a news outlet](https://github.com/rninej/NeutralWire/pull/53).
 - [@5himq](https://github.com/5himq) wrote the [Japanese quick start](https://github.com/rninej/NeutralWire/pull/54).
+- [@zaiduuxd](https://github.com/zaiduuxd) wrote the [Urdu](https://github.com/rninej/NeutralWire/pull/55),
+  [Italian](https://github.com/rninej/NeutralWire/pull/57) and [Spanish](https://github.com/rninej/NeutralWire/pull/58) quick starts,
+  the [support guide](https://github.com/rninej/NeutralWire/pull/64), the [FAQ](https://github.com/rninej/NeutralWire/pull/68)
+  and the [testing section](https://github.com/rninej/NeutralWire/pull/59) in CONTRIBUTING.
 
 ## Project docs
 
