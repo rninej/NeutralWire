@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { redditShareUrl, whatsappShareUrl, xShareUrl } from '@/lib/share'
+import { blueskyShareUrl, whatsappShareUrl, xShareUrl } from '@/lib/share'
 
 /**
- * Share buttons for a story page: X, WhatsApp, Reddit and copy link.
+ * Share buttons for a story page: X, Bluesky, WhatsApp and copy link.
  * Plain links and one clipboard call. No third-party scripts, no tracking.
+ * Every shared link points at the story page on neutralwire.org.
  */
 export function ShareButtons({ url, title }: { url: string; title: string }) {
   const [copied, setCopied] = useState(false)
@@ -63,6 +64,18 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
           X
         </a>
         <a
+          href={blueskyShareUrl(url, title)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={btn}
+          aria-label="Share on Bluesky"
+        >
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+            <path d="M12 10.8C10.9 8.6 8 4.7 5.3 3.2 2.8 1.8 2 2.6 2 4.6c0 1.5.6 5.3 1 6 .5 1.6 1.8 2.1 3.4 1.9-2 .3-3.9 1-1.5 3.9 2.6 2.7 4.2-.6 4.8-2.3.3-.9.5-1.9.6-2.7.1.8.3 1.8.6 2.7.6 1.7 2.2 5 4.8 2.3 2.4-2.9.5-3.6-1.5-3.9 1.6.2 2.9-.3 3.4-1.9.4-.7 1-4.5 1-6 0-2-.8-2.8-3.3-1.4C16 4.7 13.1 8.6 12 10.8Z" />
+          </svg>
+          Bluesky
+        </a>
+        <a
           href={whatsappShareUrl(url, title)}
           target="_blank"
           rel="noopener noreferrer"
@@ -73,18 +86,6 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
             <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20Zm4.4-6c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a6.5 6.5 0 0 1-3.2-2.8c-.1-.2 0-.4.1-.5l.4-.5c.1-.2.1-.3 0-.5l-.7-1.7c-.2-.4-.4-.4-.5-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 2.6 1 2.6.7 3.1.7.5 0 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.4-.3Z" />
           </svg>
           WhatsApp
-        </a>
-        <a
-          href={redditShareUrl(url, title)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={btn}
-          aria-label="Share on Reddit"
-        >
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
-            <path d="M22 11.8a2.1 2.1 0 0 0-3.6-1.5 10.3 10.3 0 0 0-5.3-1.7l.9-4.2 2.9.6a1.5 1.5 0 1 0 .2-1l-3.4-.7a.5.5 0 0 0-.6.4l-1 4.9A10.3 10.3 0 0 0 6.7 10.3 2.1 2.1 0 1 0 4 13.3a4 4 0 0 0-.1.8c0 3.3 3.6 6 8.1 6s8.1-2.7 8.1-6a4 4 0 0 0-.1-.8c.9-.4 1.5-1 2-1.5ZM7.5 13.5a1.4 1.4 0 1 1 1.4 1.4 1.4 1.4 0 0 1-1.4-1.4Zm7.8 3.7a5.5 5.5 0 0 1-3.3 1 5.5 5.5 0 0 1-3.3-1 .6.6 0 0 1 .7-1 4.5 4.5 0 0 0 2.6.7 4.5 4.5 0 0 0 2.6-.7.6.6 0 0 1 .7 1Zm-.3-2.3a1.4 1.4 0 1 1 1.4-1.4 1.4 1.4 0 0 1-1.4 1.4Z" />
-          </svg>
-          Reddit
         </a>
         <button type="button" onClick={copyLink} className={btn} aria-label="Copy link to this story">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
