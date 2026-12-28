@@ -49,6 +49,9 @@ The site's open data is free to reuse under CC BY 4.0. The code is under MIT.
 - [neutralwire-open-data on Hugging Face](https://huggingface.co/datasets/neutralwire/neutralwire-open-data)
   has the same dataset as `open-data.json`, plus `outlets.csv` and `stories.csv`
   for spreadsheets and tools.
+- [left-centre-right demo on Hugging Face](https://huggingface.co/spaces/neutralwire/left-centre-right)
+  is a free static app that searches the stories and shows each story's left,
+  centre and right outlets.
 
 ## How it works
 
