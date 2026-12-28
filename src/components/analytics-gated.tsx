@@ -12,11 +12,15 @@
  * Client component on purpose: `beforeSend` is a runtime function, which
  * can't be passed from a server layout into a client component — this
  * wrapper keeps the root layout a server component.
+ *
+ * The static GitHub Pages export sets NEXT_PUBLIC_STATIC_HOST=1; it has
+ * no Vercel and no server functions, so no analytics script is rendered.
  */
 
 import { Analytics } from '@vercel/analytics/react'
 
 export function GatedAnalytics() {
+  if (process.env.NEXT_PUBLIC_STATIC_HOST === '1') return null
   return (
     <Analytics
       beforeSend={(event) => {

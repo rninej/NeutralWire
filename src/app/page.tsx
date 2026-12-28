@@ -38,13 +38,13 @@ export const metadata: Metadata = {
     description: 'Is your news feeding you the full picture? Compare how left, right, and center outlets cover the SAME story — side by side. See the bias, spot the spin, decide for yourself.',
     type: 'website',
     url: SITE_URL + '/',
-    images: [{ url: '/api/og-image', width: 1200, height: 630 }],
+    images: [{ url: '/og-image.png', width: 1200, height: 630 }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'NeutralWire — See How Every Outlet Spins the Same Story',
     description: 'Is your news feeding you the full picture? Compare how left, right, and center outlets cover the SAME story — side by side.',
-    images: ['/api/og-image'],
+    images: ['/og-image.png'],
   },
 }
 
