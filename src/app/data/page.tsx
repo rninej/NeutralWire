@@ -174,6 +174,17 @@ export default function DataPage() {
           neutralwire-open-data
         </a>
       </P>
+      <P>
+        Try it:{' '}
+        <a
+          href="https://huggingface.co/spaces/neutralwire/left-centre-right"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline"
+        >
+          left-centre-right demo on Hugging Face
+        </a>
+      </P>
     </div>
   )
 }
