@@ -1,0 +1,191 @@
+name: Extension assets (temporary)
+
+on:
+  push:
+    branches: [feat/browser-extension]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install tools
+        run: |
+          npm i --no-save sharp playwright
+          npx playwright install --with-deps chromium
+
+      - name: Patch the search deep link and render the icons
+        run: |
+          node <<'NODE'
+          const fs = require('fs')
+          const sharp = require('sharp')
+
+          const file = 'src/app/page-client.tsx'
+          let src = fs.readFileSync(file, 'utf8')
+          if (!src.includes('Search deep link: /search?q=')) {
+            const anchor = '  }, [search])\n\n  // --- Filter topics locally for instant feedback ---'
+            if (!src.includes(anchor)) {
+              console.error('page-client.tsx anchor not found')
+              process.exit(1)
+            }
+            const block = [
+              '  }, [search])',
+              '',
+              '  // --- Search deep link: /search?q=<text> ---',
+              '  // The NeutralWire browser extension opens this URL when a story is not in',
+              "  // today's snapshot. Runs once on mount; the search itself stays client-side.",
+              '  useEffect(() => {',
+              "    const q = new URLSearchParams(window.location.search).get('q')?.trim()",
+              '    if (!q) return',
+              '    setSearch(q)',
+              '    setShowSearch(true)',
+              '  }, [])',
+              '',
+              '  // --- Filter topics locally for instant feedback ---',
+            ].join('\n')
+            src = src.replace(anchor, block)
+            fs.writeFileSync(file, src)
+            console.log('patched page-client.tsx')
+          } else {
+            console.log('page-client.tsx already patched')
+          }
+
+          ;(async () => {
+            const svg = fs.readFileSync('extension/icons/icon.svg')
+            for (const size of [16, 32, 48, 128, 512]) {
+              await sharp(svg, { density: 384 })
+                .resize(size, size)
+                .png()
+                .toFile(`extension/icons/icon-${size}.png`)
+            }
+            console.log('icons written')
+          })().catch((err) => {
+            console.error(err)
+            process.exit(1)
+          })
+          NODE
+
+      - name: Take the two popup screenshots
+        run: |
+          node <<'NODE'
+          const { chromium } = require('playwright')
+          const fs = require('fs')
+          const path = require('path')
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+          ;(async () => {
+            const ext = path.join(process.cwd(), 'extension')
+            const shots = path.join(ext, 'screenshots')
+            fs.mkdirSync(shots, { recursive: true })
+            const ctx = await chromium.launchPersistentContext('', {
+              channel: 'chromium',
+              headless: true,
+              viewport: { width: 384, height: 720 },
+              args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
+            })
+            let [sw] = ctx.serviceWorkers()
+            if (!sw) sw = await ctx.waitForEvent('serviceworker', { timeout: 30000 })
+            const extId = new URL(sw.url()).host
+            let snap = null
+            for (let i = 0; i < 90 && !snap; i++) {
+              snap = await sw.evaluate(async () => (await NW.getState()).snapshot)
+              if (!snap) await sleep(1000)
+            }
+            if (!snap) throw new Error('snapshot did not load')
+
+            const recent = Date.now() - 2 * 24 * 60 * 60 * 1000
+            const good = snap.topics.filter(
+              (t) =>
+                t.left >= 2 &&
+                t.center >= 3 &&
+                t.right >= 2 &&
+                t.latestSeen > recent &&
+                t.articles.every((a) => /^https:\/\//.test(a.link))
+            )
+            good.sort((a, b) => b.coverage - a.coverage)
+            if (!good.length) throw new Error('no story for screenshot')
+            const topic = good[0]
+            const article =
+              topic.articles.find((a) => a.leaning === 'left' && !a.link.includes('?') && !a.link.includes('/live/')) ||
+              topic.articles.find((a) => !a.link.includes('?')) ||
+              topic.articles[0]
+            console.log('story:', topic.id, topic.title)
+
+            const html = (title) =>
+              `<!doctype html><html><head><meta charset="utf-8"><title>${title.replace(/[<>&]/g, '')}</title></head><body><h1>${title.replace(/[<>&]/g, '')}</h1></body></html>`
+            await ctx.route(article.link, (route) =>
+              route.fulfill({ status: 200, contentType: 'text/html', body: html(article.title) })
+            )
+            await ctx.route('https://example.com/**', (route) =>
+              route.fulfill({
+                status: 200,
+                contentType: 'text/html',
+                body: html('Local bakery wins regional award for sourdough'),
+              })
+            )
+
+            async function waitText(page, re) {
+              for (let i = 0; i < 60; i++) {
+                const text = await page.locator('body').innerText().catch(() => '')
+                if (re.test(text)) return text
+                await sleep(250)
+              }
+              return await page.locator('body').innerText().catch(() => '')
+            }
+            async function openPopup() {
+              const page = await ctx.newPage()
+              await page.setViewportSize({ width: 384, height: 600 })
+              await page.goto(`chrome-extension://${extId}/popup.html`, { waitUntil: 'load' })
+              await sleep(600)
+              return page
+            }
+
+            const news = await ctx.newPage()
+            await news.goto(article.link, { waitUntil: 'load' })
+            await sleep(600)
+            let popup = await openPopup()
+            let text = await waitText(popup, /Open story on NeutralWire|Compare this story/)
+            if (!text.includes('Open story on NeutralWire')) throw new Error('matched popup failed: ' + text.slice(0, 200))
+            await sleep(500)
+            await popup.locator('.view').screenshot({ path: path.join(shots, 'popup-matched.png') })
+            await popup.close()
+
+            const other = await ctx.newPage()
+            await other.goto('https://example.com/other-news', { waitUntil: 'load' })
+            await sleep(600)
+            popup = await openPopup()
+            text = await waitText(popup, /Compare this story on NeutralWire/)
+            if (!text.includes('Compare this story on NeutralWire') || text.includes('Open story on NeutralWire')) {
+              throw new Error('unmatched popup failed: ' + text.slice(0, 200))
+            }
+            await sleep(500)
+            await popup.locator('.view').screenshot({ path: path.join(shots, 'popup-unmatched.png') })
+            await ctx.close()
+            console.log('screenshots written')
+          })().catch((err) => {
+            console.error(err)
+            process.exit(1)
+          })
+          NODE
+
+      - name: Commit generated assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/app/page-client.tsx extension/icons extension/screenshots
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "chore: add extension icons, popup screenshots and search deep link"
+            git push origin HEAD:feat/browser-extension
+          fi
