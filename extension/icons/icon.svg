@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- NeutralWire NW monogram (from public/logo.svg) over a left / centre / right bar. -->
+  <rect width="512" height="512" rx="104" fill="#111113"/>
+  <g transform="translate(-40.2 -95.3) scale(1.128)" fill="#FFFFFF">
+    <path d="M103 182L136 182L195 287L195 182L220 182L220 320L186 320L128 216L128 320L103 320L103 183Z M234 182L263 182L264 184L287 292L313 182L345 183L364 262L368 290L370 290L371 286L393 182L422 182L387 320L352 319L332 234L329 213L327 215L304 320L269 320L234 183Z"/>
+  </g>
+  <rect x="76" y="352" width="158" height="56" rx="12" fill="#3b82f6"/>
+  <rect x="242" y="352" width="66" height="56" rx="12" fill="#9ca3af"/>
+  <rect x="316" y="352" width="120" height="56" rx="12" fill="#dc2626"/>
+</svg>
