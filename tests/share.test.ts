@@ -104,8 +104,7 @@ describe('categoryMeta', () => {
   })
 
   test('returns null for unknown or missing slugs', () => {
-    const meta = categoryMeta('not-a-category')
-    expect(meta).toBeNull()
+    expect(categoryMeta('not-a-category')).toBeNull()
     expect(categoryMeta(undefined)).toBeNull()
   })
 })
