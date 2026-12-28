@@ -104,7 +104,8 @@ describe('categoryMeta', () => {
   })
 
   test('returns null for unknown or missing slugs', () => {
-    expect(categoryMeta('not-a-category')).toBeNull()
+    const meta = categoryMeta('not-a-category')
+    expect(meta).toBeNull()
     expect(categoryMeta(undefined)).toBeNull()
   })
 })
@@ -124,6 +125,7 @@ describe('buildSitemapEntries', () => {
     expect(urls).toContain('https://neutralwire.org')
     expect(urls).toContain('https://neutralwire.org/privacy')
     expect(urls).toContain('https://neutralwire.org/stats')
+    expect(urls).toContain('https://neutralwire.org/extension')
     expect(urls).toContain('https://neutralwire.org/free-ground-news-alternative')
     expect(urls).toContain('https://neutralwire.org/compare-left-centre-right-news')
     expect(urls).toContain('https://neutralwire.org/?category=world')
