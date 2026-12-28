@@ -1,0 +1,167 @@
+#!/usr/bin/env node
+/**
+ * Build the fully static GitHub Pages artifact in out/.
+ *
+ * The normal app has server-only API routes and a dynamic /share page for
+ * Vercel. For Pages we temporarily swap those out for static snapshot
+ * replacements (scripts/static-pages/), build with Next's static export,
+ * then restore the original source tree. The output is post-processed for
+ * GitHub Pages:
+ *  - deletes Next's RSC .txt payloads (they duplicate ~half of every page
+ *    and push 2000 story pages past the 1 GB Pages site limit),
+ *  - renames embed story files to .html so Pages serves them as HTML,
+ *  - adds /search redirect and .nojekyll.
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import crypto from 'node:crypto'
+import { spawnSync } from 'node:child_process'
+
+const ROOT = process.cwd()
+const SRC_APP = path.join(ROOT, 'src', 'app')
+const PAGES_SRC = path.join(ROOT, 'scripts', 'static-pages')
+const OUT = path.join(ROOT, 'out')
+const STASH = path.join(ROOT, '.pages-build-stash')
+const MAX_PAGES_BYTES = 1024 * 1024 * 1024
+
+function copyDir(src, dest) {
+  fs.mkdirSync(dest, { recursive: true })
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const from = path.join(src, entry.name)
+    const to = path.join(dest, entry.name)
+    if (entry.isDirectory()) copyDir(from, to)
+    else fs.copyFileSync(from, to)
+  }
+}
+
+function removeEmptyDirs(dir) {
+  if (!fs.existsSync(dir)) return
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const child = path.join(dir, entry.name)
+    removeEmptyDirs(child)
+    if (fs.readdirSync(child).length === 0) fs.rmdirSync(child)
+  }
+}
+
+function walkFiles(dir, rel = '', out = []) {
+  if (!fs.existsSync(dir)) return out
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const childRel = rel ? `${rel}/${entry.name}` : entry.name
+    const child = path.join(dir, entry.name)
+    if (entry.isDirectory()) walkFiles(child, childRel, out)
+    else out.push({ rel: childRel, full: child, size: entry.isFile() ? fs.statSync(child).size : 0 })
+  }
+  return out
+}
+
+function postprocess() {
+  if (!fs.existsSync(OUT)) throw new Error('next build did not create out/')
+
+  // Remove RSC text payloads, keeping public .txt files (robots, IndexNow key).
+  const files = walkFiles(OUT)
+  for (const f of files) {
+    if (!f.rel.endsWith('.txt')) continue
+    const publicCopy = path.join(ROOT, 'public', f.rel)
+    if (!fs.existsSync(publicCopy)) fs.rmSync(f.full, { force: true })
+  }
+  removeEmptyDirs(OUT)
+
+  // Route handlers at /embed/story/[id] are emitted without an extension.
+  // GitHub Pages maps clean URLs to .html files, so give them that extension.
+  const embedDir = path.join(OUT, 'embed', 'story')
+  if (fs.existsSync(embedDir)) {
+    for (const entry of fs.readdirSync(embedDir, { withFileTypes: true })) {
+      if (!entry.isFile() || entry.name.endsWith('.html')) continue
+      const from = path.join(embedDir, entry.name)
+      fs.renameSync(from, `${from}.html`)
+    }
+  }
+
+  // Legacy /search links redirect to the home page, preserving the query.
+  const searchDir = path.join(OUT, 'search')
+  fs.mkdirSync(searchDir, { recursive: true })
+  fs.writeFileSync(
+    path.join(searchDir, 'index.html'),
+    '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex">' +
+      '<title>NeutralWire</title><script>location.replace("/"+location.search+location.hash)</script>' +
+      '<p><a href="/">Continue to NeutralWire</a></p>\n',
+  )
+
+  // Do not let GitHub Pages run Jekyll over _next/.
+  fs.writeFileSync(path.join(OUT, '.nojekyll'), '')
+
+  const finalFiles = walkFiles(OUT)
+  const totalBytes = finalFiles.reduce((sum, f) => sum + f.size, 0)
+  const mib = (totalBytes / (1024 * 1024)).toFixed(1)
+  console.log(`[pages-build] ${finalFiles.length} files, ${mib} MiB in out/`)
+  if (totalBytes > MAX_PAGES_BYTES) {
+    throw new Error(
+      `Pages artifact is ${mib} MiB, over GitHub Pages' 1 GiB published-site limit`,
+    )
+  }
+}
+
+function main() {
+  if (!fs.existsSync(path.join(ROOT, 'public', 'data', 'manifest.json'))) {
+    throw new Error('public/data is missing — run scripts/export-static-data.mjs first')
+  }
+  fs.rmSync(STASH, { recursive: true, force: true })
+  fs.mkdirSync(STASH, { recursive: true })
+  let restored = false
+  const restore = () => {
+    if (restored) return
+    restored = true
+    for (const name of ['api', 'share']) {
+      const live = path.join(SRC_APP, name)
+      const saved = path.join(STASH, name)
+      fs.rmSync(live, { recursive: true, force: true })
+      if (fs.existsSync(saved)) fs.renameSync(saved, live)
+    }
+    fs.rmSync(STASH, { recursive: true, force: true })
+  }
+  const onSignal = (sig) => {
+    restore()
+    process.exit(sig === 'SIGINT' ? 130 : 143)
+  }
+  process.on('SIGINT', onSignal)
+  process.on('SIGTERM', onSignal)
+
+  try {
+    for (const name of ['api', 'share']) {
+      const live = path.join(SRC_APP, name)
+      if (fs.existsSync(live)) fs.renameSync(live, path.join(STASH, name))
+    }
+    for (const name of ['api', 'share']) {
+      const replacement = path.join(PAGES_SRC, name)
+      if (fs.existsSync(replacement)) copyDir(replacement, path.join(SRC_APP, name))
+    }
+
+    fs.rmSync(OUT, { recursive: true, force: true })
+    const build = spawnSync('npx', ['--yes', 'next', 'build'], {
+      cwd: ROOT,
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        NEXT_STATIC_EXPORT: '1',
+        NEXT_PUBLIC_STATIC_HOST: '1',
+      },
+    })
+    if (build.status !== 0) {
+      throw new Error(`next build failed with exit ${build.status}`)
+    }
+    postprocess()
+  } finally {
+    restore()
+  }
+
+  // Deterministic summary for logs/CI.
+  const hash = crypto.createHash('sha256')
+  for (const f of walkFiles(OUT).sort((a, b) => a.rel.localeCompare(b.rel))) {
+    hash.update(f.rel)
+    hash.update(String(f.size))
+  }
+  console.log(`[pages-build] artifact digest ${hash.digest('hex').slice(0, 16)}`)
+}
+
+main()

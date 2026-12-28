@@ -1,0 +1,84 @@
+#!/usr/bin/env node
+/**
+ * Ping IndexNow with story URLs changed by the 3-hour refresh, without
+ * committing public/data to git (the data directory is build-only).
+ *
+ * The workflow snapshots the previous manifest + story file hashes to
+ * /tmp/nw-indexnow before refreshing; this script compares them with the
+ * current public/data snapshot and calls indexnow-ping.mjs --urls.
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import crypto from 'node:crypto'
+import { spawnSync } from 'node:child_process'
+
+const ROOT = process.cwd()
+const ORIGIN = 'https://neutralwire.org'
+const DATA = path.join(ROOT, 'public', 'data')
+const maxUrls = 1000
+
+function arg(name) {
+  const i = process.argv.indexOf(name)
+  return i !== -1 ? process.argv[i + 1] : ''
+}
+
+function sha1(file) {
+  return crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex')
+}
+
+function manifestIds(file) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
+    return Array.isArray(parsed.storyIds) ? parsed.storyIds.filter((id) => typeof id === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+const beforeDir = arg('--before-dir') || '/tmp/nw-indexnow'
+const beforeManifest = path.join(beforeDir, 'manifest.before.json')
+const beforeHashes = path.join(beforeDir, 'stories.before.sha1')
+if (!fs.existsSync(beforeManifest) && !fs.existsSync(beforeHashes)) {
+  console.log('[indexnow] no previous snapshot — skipping first-run ping')
+  process.exit(0)
+}
+
+const urls = new Set()
+const oldIds = new Set(manifestIds(beforeManifest))
+for (const id of manifestIds(path.join(DATA, 'manifest.json'))) {
+  if (!oldIds.has(id)) urls.add(`${ORIGIN}/story/${encodeURIComponent(id)}`)
+}
+
+const oldHashes = new Map()
+if (fs.existsSync(beforeHashes)) {
+  for (const line of fs.readFileSync(beforeHashes, 'utf8').split('\n')) {
+    const match = /^([0-9a-f]{40})\s+(.+)$/.exec(line.trim())
+    if (!match) continue
+    const file = match[2].replace(/^.*public\/data\/stories\//, '')
+    oldHashes.set(file, match[1])
+  }
+}
+
+const storiesDir = path.join(DATA, 'stories')
+if (fs.existsSync(storiesDir)) {
+  for (const name of fs.readdirSync(storiesDir)) {
+    if (!name.endsWith('.json')) continue
+    const file = path.join(storiesDir, name)
+    const old = oldHashes.get(name)
+    if (old && old !== sha1(file)) {
+      urls.add(`${ORIGIN}/story/${encodeURIComponent(name.replace(/\.json$/, ''))}`)
+    }
+  }
+}
+
+const list = [...urls].slice(0, maxUrls)
+if (list.length === 0) {
+  console.log('[indexnow] no changed story URLs')
+  process.exit(0)
+}
+console.log(`[indexnow] pinging ${list.length} changed story URL(s)`)
+const result = spawnSync('node', ['scripts/indexnow-ping.mjs', '--urls', list.join(',')], {
+  cwd: ROOT,
+  stdio: 'inherit',
+})
+process.exit(result.status ?? 1)
