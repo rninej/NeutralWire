@@ -5,6 +5,10 @@ import {
   buildOpenData,
   parseNewsSources,
 } from '../src/lib/open-data-core.mjs'
+import {
+  buildOpenDataJsonLd,
+  serializeOpenDataJsonLd,
+} from '../src/lib/open-data-schema'
 
 describe('parseNewsSources', () => {
   test('reads outlets and labels, skipping nested feed objects', () => {
@@ -150,5 +154,54 @@ describe('buildOpenData', () => {
     })
     expect(data.stories[0].outlets[0].rating).toBeNull()
     expect(data.stories[0].outlets[0].id).toBe('')
+  })
+})
+
+describe('open data JSON-LD', () => {
+  const sample = {
+    outlets: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+    stories: [
+      { latestSeen: Date.UTC(2026, 6, 31, 20, 57, 44) },
+      { latestSeen: Date.UTC(2026, 11, 28, 6, 43, 58) },
+      { latestSeen: null },
+    ],
+  }
+
+  test('serialised JSON parses and has the dataset fields', () => {
+    const serialised = serializeOpenDataJsonLd(sample)
+    expect(typeof serialised).toBe('string')
+    const ld = JSON.parse(serialised as string)
+    expect(ld['@context']).toBe('https://schema.org')
+    expect(ld['@type']).toBe('Dataset')
+    expect(ld.name).toBe('NeutralWire open data')
+    expect(ld.description).toBe(
+      'Media-bias ratings for 3 news outlets and 3 recent stories, with links to each publisher.',
+    )
+    expect(ld.url).toBe('https://neutralwire.org/data')
+    expect(ld.sameAs).toBe(
+      'https://huggingface.co/datasets/neutralwire/neutralwire-open-data',
+    )
+    expect(ld.license).toBe('https://creativecommons.org/licenses/by/4.0/')
+    expect(ld.creator).toEqual({
+      '@type': 'Organization',
+      name: 'NeutralWire',
+      url: 'https://neutralwire.org',
+    })
+    expect(ld.publisher).toEqual(ld.creator)
+    expect(ld.isAccessibleForFree).toBe(true)
+    expect(ld.distribution).toEqual([
+      {
+        '@type': 'DataDownload',
+        contentUrl: 'https://neutralwire.org/data/open-data.json',
+        encodingFormat: 'application/json',
+      },
+    ])
+    expect(ld.temporalCoverage).toBe('2026-07-31/2026-12-28')
+  })
+
+  test('returns null when counts are missing instead of inventing numbers', () => {
+    expect(buildOpenDataJsonLd(null)).toBeNull()
+    expect(buildOpenDataJsonLd({ outlets: [] })).toBeNull()
+    expect(serializeOpenDataJsonLd({})).toBeNull()
   })
 })

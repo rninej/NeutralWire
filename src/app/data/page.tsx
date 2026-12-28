@@ -10,6 +10,8 @@ import {
   Unlock,
 } from 'lucide-react'
 import { SITE_NAME } from '@/lib/site'
+import { readStaticJson } from '@/lib/static-data'
+import { serializeOpenDataJsonLd, type OpenDataSource } from '@/lib/open-data-schema'
 
 export const dynamic = 'force-static'
 export const revalidate = false
@@ -31,6 +33,7 @@ export const metadata: Metadata = {
 
 const REPO_URL = 'https://github.com/rninej/NeutralWire'
 const SECTION_ICON = 'mt-1 h-5 w-5 shrink-0 text-foreground/70'
+const DATASET_JSON_LD = serializeOpenDataJsonLd(readStaticJson<OpenDataSource>('open-data.json'))
 
 function H2({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -185,6 +188,12 @@ export default function DataPage() {
           left-centre-right demo on Hugging Face
         </a>
       </P>
+      {DATASET_JSON_LD ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: DATASET_JSON_LD }}
+        />
+      ) : null}
     </div>
   )
 }
