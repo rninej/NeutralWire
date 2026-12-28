@@ -60,13 +60,21 @@ The site's open data is free to reuse under CC BY 4.0. The code is under MIT.
 3. Outlets are rated left, centre or right; the coverage bar is built per story.
 4. Data is stored in Firebase Realtime Database. Server routes authenticate with
    a Google service account; database rules deny public reads and writes.
-5. The app is a Next.js App Router PWA served from Vercel.
+5. The app is a Next.js App Router PWA, exported to static HTML and served
+   from GitHub Pages.
 
 The plain-English version of these steps is at
 [neutralwire.org/about](https://neutralwire.org/about).
 
 **Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · shadcn/ui ·
 Framer Motion · Firebase RTDB · Web Push · PWA
+
+**Hosting:** the public site at neutralwire.org is a static export on GitHub
+Pages. `.github/workflows/refresh-static.yml` refreshes the news data, builds
+the export and deploys it every 3 hours, then pings IndexNow. Static files cost
+nothing to serve. Features that need a server (accounts, web push, AI
+summaries, visit counts, custom topics) only run in a self-hosted deployment
+with the secrets set.
 
 ## Browser extension
 
@@ -147,8 +155,8 @@ Ideas and plans for 2027 are in [ROADMAP.md](ROADMAP.md).
   story pages. The key file is `public/cea575ad3a77752b0b469f0e7c57acd3.txt`
   (32 hex chars) and is served at
   `https://neutralwire.org/cea575ad3a77752b0b469f0e7c57acd3.txt`.
-- The ping runs in GitHub Actions only, never on Vercel and never at request
-  time. The last step of `.github/workflows/refresh-static.yml` runs
+- The ping runs in GitHub Actions only, never at request time. The last step of
+  `.github/workflows/refresh-static.yml` runs
   `node scripts/indexnow-ping.mjs --since HEAD~1` after it pushes refreshed
   static data. The script POSTs the changed story URLs (and the two landing
   pages if their source changed) to `https://api.indexnow.org/indexnow`.
