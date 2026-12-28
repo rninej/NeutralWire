@@ -104,6 +104,8 @@ Ideas and plans for 2027 are in [ROADMAP.md](ROADMAP.md).
   [Italian](https://github.com/rninej/NeutralWire/pull/57) and [Spanish](https://github.com/rninej/NeutralWire/pull/58) quick starts,
   the [support guide](https://github.com/rninej/NeutralWire/pull/64), the [FAQ](https://github.com/rninej/NeutralWire/pull/68)
   and the [testing section](https://github.com/rninej/NeutralWire/pull/59) in CONTRIBUTING.
+- [@TariQMah](https://github.com/TariQMah) wrote the first [unit tests for the stats formatting helpers](https://github.com/rninej/NeutralWire/pull/60)
+  (`bun test`, 5 tests, bad input covered).
 
 ## Project docs
 
