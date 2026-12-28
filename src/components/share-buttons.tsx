@@ -98,6 +98,14 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
       <span role="status" aria-live="polite" className="sr-only">
         {copied ? 'Link copied to clipboard' : ''}
       </span>
+      <p className="mt-2 text-xs">
+        <a
+          href="/embed"
+          className="font-medium text-muted-foreground hover:underline"
+        >
+          Embed this story
+        </a>
+      </p>
     </section>
   )
 }
