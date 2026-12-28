@@ -1,6 +1,7 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from 'bun:test'
 import {
+  blueskyShareUrl,
   redditShareUrl,
   storyShareUrl,
   whatsappShareUrl,
@@ -37,12 +38,24 @@ describe('share URL builders', () => {
     expect(reddit.searchParams.get('url')).toBe(url)
     expect(reddit.searchParams.get('title')).toBe(title)
   })
+
+  test('builds a Bluesky intent with title and canonical story URL', () => {
+    const url = storyShareUrl('https://neutralwire.org', 'story id')
+    expect(url).toBe('https://neutralwire.org/story/story%20id')
+    const bsky = new URL(blueskyShareUrl(url, 'A & B story?'))
+    expect(bsky.origin + bsky.pathname).toBe('https://bsky.app/intent/compose')
+    expect(bsky.searchParams.get('text')).toBe(`A & B story? ${url}`)
+    expect(bsky.searchParams.get('text')).toContain('https://neutralwire.org/story/')
+    expect(blueskyShareUrl('https://neutralwire.org/story/x', '')).toBe(
+      'https://bsky.app/intent/compose?text=https%3A%2F%2Fneutralwire.org%2Fstory%2Fx',
+    )
+  })
 })
 
 describe('share card helpers', () => {
   test('storyCardPath encodes the id', () => {
-    expect(storyCardPath('abc123')).toBe('/api/story-card/abc123')
-    expect(storyCardPath('a/b')).toBe('/api/story-card/a%2Fb')
+    expect(storyCardPath('abc123')).toBe('/share/story/abc123.png')
+    expect(storyCardPath('a/b')).toBe('/share/story/a%2Fb.png')
   })
 
   test('cardHeadline keeps short titles and shortens long ones at a word', () => {
@@ -111,6 +124,8 @@ describe('buildSitemapEntries', () => {
     expect(urls).toContain('https://neutralwire.org')
     expect(urls).toContain('https://neutralwire.org/privacy')
     expect(urls).toContain('https://neutralwire.org/stats')
+    expect(urls).toContain('https://neutralwire.org/free-ground-news-alternative')
+    expect(urls).toContain('https://neutralwire.org/compare-left-centre-right-news')
     expect(urls).toContain('https://neutralwire.org/?category=world')
     expect(urls).toContain('https://neutralwire.org/story/s1')
     expect(urls).toContain('https://neutralwire.org/story/s2')
