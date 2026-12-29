@@ -42,7 +42,10 @@ export async function generateMetadata({ params }: CompareProps): Promise<Metada
   return {
     title: fields.title,
     description: fields.description,
-    alternates: { canonical: fields.canonical },
+    alternates: {
+      canonical: fields.canonical,
+      types: { 'application/rss+xml': `/feed/compare/${page.key}.xml` },
+    },
     openGraph: {
       title: `${page.a.name} vs ${page.b.name} coverage`,
       description: fields.description,
