@@ -17,6 +17,12 @@ export interface StoryPageRecord {
   storedSummary: string | null
 }
 
+export interface RelatedStoryLink {
+  id: string
+  title: string
+  latestSeen?: number
+}
+
 function readJson<T>(rel: string): T | null {
   try {
     const file = path.join(DATA_DIR, rel)
@@ -59,4 +65,75 @@ export function readStoryPageIds(): string[] {
     ids.push(id)
   }
   return ids
+}
+
+let relatedMemo: Record<string, RelatedStoryLink[]> | undefined
+
+function readRelatedIndex(): Record<string, RelatedStoryLink[]> {
+  if (relatedMemo !== undefined) return relatedMemo
+  const map: Record<string, RelatedStoryLink[]> = {}
+  const raw = readJson<{ stories?: unknown }>('story-related.json')
+  const stories = raw?.stories
+  if (stories && typeof stories === 'object') {
+    for (const [key, rows] of Object.entries(stories as Record<string, unknown>)) {
+      if (!Array.isArray(rows)) continue
+      const clean: RelatedStoryLink[] = []
+      for (const row of rows) {
+        if (!row || typeof row !== 'object') continue
+        const item = row as Partial<RelatedStoryLink>
+        if (typeof item.id !== 'string' || !STORY_ID_RE.test(item.id)) continue
+        if (typeof item.title !== 'string' || !item.title.trim()) continue
+        clean.push({
+          id: item.id,
+          title: item.title,
+          latestSeen:
+            typeof item.latestSeen === 'number' && Number.isFinite(item.latestSeen)
+              ? item.latestSeen
+              : undefined,
+        })
+      }
+      map[key] = clean
+    }
+  }
+  relatedMemo = map
+  return map
+}
+
+/**
+ * Up to 3 related stories for a static story page. Only ids in the exported
+ * story-pages index are returned, so links can never point to a missing page.
+ */
+export function readStoryRelated(id: string): RelatedStoryLink[] {
+  if (!STORY_ID_RE.test(id)) return []
+  const pageIds = readStoryPageIds()
+  const allowed = new Set(pageIds)
+  const index = readRelatedIndex()
+  const out: RelatedStoryLink[] = []
+  const seen = new Set<string>([id])
+
+  for (const row of index[id] || []) {
+    if (out.length >= 3) break
+    if (seen.has(row.id) || !allowed.has(row.id)) continue
+    seen.add(row.id)
+    out.push(row)
+  }
+
+  // Fallback for an older snapshot without story-related.json: use the newest
+  // other exported story pages so every page still gets 3 valid links.
+  if (out.length < 3) {
+    for (const pageId of pageIds) {
+      if (out.length >= 3) break
+      if (seen.has(pageId) || !allowed.has(pageId)) continue
+      const record = readStoryPage(pageId)
+      const title = record?.topic.title
+      if (!title) continue
+      seen.add(pageId)
+      out.push({
+        id: pageId,
+        title,
+        latestSeen: record.topic.latestSeen,
+      })
+    }
+  }
+  return out
 }

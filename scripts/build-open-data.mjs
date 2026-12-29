@@ -8,6 +8,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { buildOpenData, parseNewsSources } from '../src/lib/open-data-core.mjs'
+import { buildRelatedStories } from '../src/lib/story-related.mjs'
 
 const ROOT = process.cwd()
 const DATA_DIR = path.join(ROOT, 'public', 'data')
@@ -76,6 +77,28 @@ function main() {
     JSON.stringify({ updatedAt: new Date().toISOString(), storyIds }),
   )
   console.log(`[open-data] wrote ${storyIds.length} story-page ids to public/data/story-pages.json`)
+
+  // Related story links: built only from the story ids that become static
+  // story pages, so every related link resolves to a real page (never 404).
+  const topicById = new Map(stories.map((s) => [s.id, s.topic]))
+  const pageStories = storyIds
+    .map((id) => {
+      const topic = topicById.get(id)
+      if (!topic || !topic.title) return null
+      return {
+        id,
+        title: topic.title,
+        latestSeen: topic.latestSeen,
+        articles: Array.isArray(topic.articles) ? topic.articles : [],
+      }
+    })
+    .filter(Boolean)
+  const related = buildRelatedStories(pageStories, 3)
+  fs.writeFileSync(
+    path.join(DATA_DIR, 'story-related.json'),
+    JSON.stringify({ updatedAt: new Date().toISOString(), stories: related }),
+  )
+  console.log(`[open-data] wrote related stories for ${Object.keys(related).length} story pages`)
 }
 
 function outletsLine(data) {
