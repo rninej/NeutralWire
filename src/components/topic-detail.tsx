@@ -22,9 +22,15 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PremiumDiamond } from '@/components/premium-ui'
-import { isTemplateSummary } from '@/lib/summary-sections'
+import { parseSummarySections } from '@/lib/summary-sections'
 import { dedupeArticles } from '@/lib/topic-dedupe'
-import { SummarySkeleton } from '@/components/summary-skeleton'
+import {
+  articleLoadNoticeText,
+  getArticleSummaryText,
+  loadStoryForDialog,
+  pickStoryDialogSummary,
+  shouldOfferFullArticleSummary,
+} from '@/lib/story-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { BiasBar } from '@/components/bias-bar'
@@ -81,10 +87,75 @@ function formatTime(ms: number): string {
   return `${day} ${date} ${month}, ${hh}:${mm}`
 }
 
+/**
+ * Story summary at the top of the dialog. Empty summaries render nothing.
+ */
+export function StoryDialogSummary({
+  summary,
+  onAskAi,
+  askAiButtonRef,
+}: {
+  summary: string
+  onAskAi: () => void
+  askAiButtonRef?: React.Ref<HTMLButtonElement>
+}) {
+  const text = typeof summary === 'string' ? summary.trim() : ''
+  if (!text) return null
+  const sections = parseSummarySections(text)
+  return (
+    <Card className="mb-6 gap-0 p-5 md:p-6" data-story-summary>
+      <div className="mb-3 flex items-center gap-2">
+        <TrendingUp className="h-5 w-5 text-muted-foreground" />
+        <h2 className="text-base font-bold">Neutral Summary</h2>
+        <button
+          ref={askAiButtonRef}
+          type="button"
+          onClick={onAskAi}
+          className="ml-auto flex items-center gap-1.5 rounded-full p-[2px] bg-gradient-to-r from-purple-500 via-blue-500 to-cyan-400 hover:opacity-90 transition-opacity"
+        >
+          <span className="flex items-center gap-1.5 rounded-full bg-background px-4 py-1.5 text-xs font-semibold">
+            <MessageCircle className="h-3.5 w-3.5 text-purple-500" />
+            Ask AI
+          </span>
+        </button>
+      </div>
+      <div className="space-y-4 text-sm leading-relaxed text-foreground/90 md:text-[17px] md:leading-[1.7]">
+        {sections.map((section, i) =>
+          section.kind === 'heading' ? (
+            <h3
+              key={`h-${i}`}
+              className={cn('mb-1 text-lg font-bold text-foreground', i > 0 && 'mt-5')}
+            >
+              {section.heading}
+            </h3>
+          ) : (
+            <p key={`p-${i}`}>
+              {section.segments.map((segment, j) =>
+                segment.bold ? (
+                  <strong key={j} className="font-bold text-foreground">
+                    {segment.text}
+                  </strong>
+                ) : (
+                  <span key={j}>{segment.text}</span>
+                ),
+              )}
+            </p>
+          ),
+        )}
+      </div>
+    </Card>
+  )
+}
+
 export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }: TopicDetailProps) {
-  const [summary, setSummary] = React.useState<string | null>(null)
-  const [summaryLoading, setSummaryLoading] = React.useState(true)
-  const [summaryError, setSummaryError] = React.useState<string | null>(null)
+  const [summary, setSummary] = React.useState<string | null>(() =>
+    pickStoryDialogSummary(null, topic.summary),
+  )
+  const [articlesLoading, setArticlesLoading] = React.useState(() => {
+    const count = Array.isArray(topic.articles) ? topic.articles.length : 0
+    return count === 0 || (topic.coverage > 0 && count < topic.coverage)
+  })
+  const [articlesLoadNotice, setArticlesLoadNotice] = React.useState(false)
   const [shared, setShared] = React.useState(false)
   const [imgError, setImgError] = React.useState(false)
   const [imgUseProxy, setImgUseProxy] = React.useState(false)
@@ -378,227 +449,46 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
     }
   }, [topic.topicId])
 
-  // ── Fetch the FULL topic (with articles) from /api/topic/[id] ──
-  // The slim feed response (slim=1) strips the articles array to save
-  // bandwidth. Without this fetch, the "All Sources" section would be
-  // empty even though topic.coverage says there are sources — which was
-  // the "sources not showing" bug.
-  //
-  // We fetch when:
-  //  - articles is missing/empty (slim response), OR
-  //  - articles length doesn't match coverage (partial/stale data)
-  // Otherwise the topic already has its articles (e.g. opened from
-  // archive or a non-slim fetch) and we skip the extra request.
+  // Load one story's articles + saved summary on demand. The slim feed
+  // response has no articles, so this fetch supplies the summaries for every
+  // outlet. It also runs when the topic already has articles so the dialog
+  // can show the story's saved Neutral Summary at the top.
   React.useEffect(() => {
     let cancelled = false
-    const articleCount = Array.isArray(topic.articles) ? topic.articles.length : 0
-    const needsFetch = articleCount === 0 || (topic.coverage > 0 && articleCount < topic.coverage)
-    if (!needsFetch) {
-      setDisplayTopic(null)
-      return
-    }
-    ;(async () => {
-      // Strategy: try /api/topic/[id] first (checks archive + cache).
-      // If that fails or returns no articles, try fetching from /api/news
-      // with slim=0 (no slim = includes articles) for each category.
-      try {
-        const res = await fetch(`/data/stories/${encodeURIComponent(topic.topicId)}.json`)
-        if (!res.ok) return
-        const data = await res.json()
-        if (cancelled || !data.topic) return
-        if (Array.isArray(data.topic.articles) && data.topic.articles.length > 0) {
-          setDisplayTopic(data.topic as TopicArticle)
-          return
-        }
-      } catch {
-        // silent — try fallback below
-      }
+    const initialSummary = pickStoryDialogSummary(null, topic.summary)
+    if (initialSummary) setSummary(initialSummary)
+    const count = Array.isArray(topic.articles) ? topic.articles.length : 0
+    const needs = count === 0 || (topic.coverage > 0 && count < topic.coverage)
+    setArticlesLoadNotice(false)
+    setArticlesLoading(needs)
 
-      // Fallback: fetch from /api/news with slim=0 for common categories.
-      // This catches topics that are in the live cache but not in the archive.
+    let countryCode = ''
+    try {
+      if (typeof window !== 'undefined') {
+        const rawCountry =
+          localStorage.getItem('neutralwire:country-manual') ||
+          localStorage.getItem('neutralwire:country') ||
+          ''
+        const parsed = rawCountry ? JSON.parse(rawCountry) : null
+        if (parsed?.info?.code) countryCode = String(parsed.info.code)
+      }
+    } catch {
+      // Use the default country room.
+    }
+
+    ;(async () => {
+      const result = await loadStoryForDialog(topic, globalThis.fetch.bind(globalThis), countryCode)
       if (cancelled) return
-      const newsCats = ['top', 'relevant', 'world', 'politics', 'business', 'technology', 'science', 'health', 'sports']
-      const country = typeof window !== 'undefined' ? (localStorage.getItem('neutralwire:country-manual') || localStorage.getItem('neutralwire:country') || '') : ''
-
-      for (const cat of newsCats) {
-        if (cancelled) return
-        try {
-          let staticRoom = `/data/news/${cat}.json`
-          if (cat === 'relevant' || cat === 'mycountry') {
-            let cc = 'GB'
-            try {
-              const parsed = country ? JSON.parse(country) : null
-              if (parsed?.info?.code) cc = parsed.info.code
-            } catch {}
-            staticRoom = `/data/news/${cat}__${cc}.json`
-          }
-          const newsRes = await fetch(staticRoom)
-          if (!newsRes.ok) continue
-          const newsData = await newsRes.json()
-          const found = (newsData.topics || []).find((t: TopicArticle) => t.topicId === topic.topicId)
-          if (found && Array.isArray(found.articles) && found.articles.length > 0) {
-            if (!cancelled) setDisplayTopic(found)
-            return
-          }
-        } catch {
-          // continue to next category
-        }
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [topic.topicId, topic.articles, topic.coverage])
-
-  // Fetch neutral summary.
-  //
-  // OFFLINE SUPPORT: We try GET /api/summary?topicId=xxx FIRST. The
-  // Service Worker caches GET responses with SWR — so if the user has
-  // ever opened this topic before (online), the summary is cached and
-  // works OFFLINE. The POST endpoint (which generates new summaries)
-  // is NOT cached by the SW because it's a POST request.
-  //
-  // Flow:
-  //   1. GET /api/summary?topicId=xxx → if 200, use it (cached, offline-capable)
-  //   2. If 404 (not generated yet), POST to generate it (online only)
-  //   3. If POST also fails (offline + never cached), the summary card is
-  //      simply hidden — sources render below.
-  //
-  // NO RE-FETCH CHURN (Nov 2026): this effect also re-runs when the
-  // articles array identity changes (the /api/topic backfill landing
-  // for deep-link opens). That used to restart the whole GET→POST cycle
-  // and tear a just-displayed summary back down to the skeleton while
-  // the POST re-ran — the "it keeps trying to generate and never gives
-  // me a summary" report. One fetch cycle per topic per mount is
-  // enough: the server backfills articles itself (session57), so the
-  // slim first request already generates from the real coverage.
-  const summaryStartedForRef = React.useRef<string | null>(null)
-  React.useEffect(() => {
-    // Already fetched (or fetching) for THIS topic? Nothing to redo.
-    if (summaryStartedForRef.current === topic.topicId) {
-      setSummaryLoading(false)
-      return
-    }
-    summaryStartedForRef.current = topic.topicId
-    let cancelled = false
-    let upgradeTimer: ReturnType<typeof setTimeout> | null = null
-    setSummaryLoading(true)
-    setSummaryError(null)
-
-    // ── BACKGROUND UPGRADE (Nov 2026 — the "trashy summary from the
-    // outlet" report) ──
-    // When the POST could only produce the EXTRACTIVE fallback, every AI
-    // provider was rate-limited at that moment. The server's interactive
-    // backoff lapses after 60s, so ONE delayed retry ~65s later usually
-    // lands in a recovered quota window and silently swaps in the REAL
-    // summary the user is still reading past. The owner explicitly
-    // prefers waiting over junk text. No retry loop — a single shot.
-    const scheduleFallbackUpgrade = () => {
-      upgradeTimer = setTimeout(async () => {
-        if (cancelled) return
-        try {
-          const res = await fetch('/api/summary', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              topicId: topic.topicId,
-              title: topic.title,
-              topicSummary: topic.summary || '',
-              articles: (topic.articles || []).map((a) => ({
-                title: a.title,
-                description: a.description,
-                sourceName: a.sourceName,
-                leaning: a.leaning,
-              })),
-            }),
-          })
-          if (!res.ok) return
-          const data = await res.json()
-          // Only swap when the retry produced a REAL (non-fallback)
-          // summary — otherwise keep the text already displayed.
-          if (!cancelled && data.summary && data.fallback !== true && !isTemplateSummary(data.summary)) {
-            setSummary(data.summary)
-          }
-        } catch {
-          // best-effort upgrade — silent
-        }
-      }, 65_000)
-    }
-
-    ;(async () => {
-      // Step 1: Try GET first (SW-cached, works offline)
-      try {
-        const getRes = await fetch(`/api/summary?topicId=${encodeURIComponent(topic.topicId)}`, {
-          cache: 'no-store',
-        })
-        if (getRes.ok) {
-          const data = await getRes.json()
-          if (!cancelled && data.summary) {
-            setSummary(data.summary)
-            setSummaryLoading(false)
-            return
-          }
-        }
-      } catch {
-        // GET failed (offline + not cached, or network error) — fall through to POST
-      }
-
-      // Step 2: GET didn't find it — POST to generate (online only)
-      try {
-        const res = await fetch('/api/summary', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            topicId: topic.topicId,
-            title: topic.title,
-            // Send the topic's own summary as a fallback context for when
-            // articles is empty (e.g. topic loaded from archive without
-            // the full articles array).
-            topicSummary: topic.summary || '',
-            articles: (topic.articles || []).map((a) => ({
-              title: a.title,
-              description: a.description,
-              sourceName: a.sourceName,
-              leaning: a.leaning,
-            })),
-          }),
-        })
-        const data = await res.json()
-        if (cancelled) return
-        if (!res.ok || data.error) {
-          throw new Error(data.error || 'Failed to generate summary')
-        }
-        // Quality gate: empty or TEMPLATE junk (the banned "Why It Matters:
-        // This story was covered by NeutralWire…" filler / old marker
-        // phrases) is never shown — hide the card instead.
-        // `fallback: true` (the extractive summary built from the topic's
-        // REAL articles) IS shown: it is genuine content assembled from
-        // the actual coverage, not fabricated filler, and it is exactly
-        // what keeps every summary loading during a total AI-provider
-        // outage. It is never persisted server-side, so the next caller
-        // still retries the LLM and upgrades to the real summary.
-        if (!data.summary || isTemplateSummary(data.summary)) {
-          setSummary(null)
-          setSummaryLoading(false)
-          return
-        }
-        setSummary(data.summary)
-        // Extractive fallback shown → schedule the one-shot upgrade retry
-        // (a REAL summary would have data.fallback !== true).
-        if (data.fallback === true) scheduleFallbackUpgrade()
-      } catch (err) {
-        if (cancelled) return
-        setSummaryError(err instanceof Error ? err.message : 'Unknown error')
-      } finally {
-        if (!cancelled) setSummaryLoading(false)
-      }
+      if (result.topic) setDisplayTopic(result.topic)
+      if (result.summary) setSummary(result.summary)
+      setArticlesLoading(false)
+      if (result.failed) setArticlesLoadNotice(true)
     })()
 
     return () => {
       cancelled = true
-      if (upgradeTimer) clearTimeout(upgradeTimer)
     }
-  }, [topic.topicId, topic.title, topic.articles])
+  }, [topic.topicId, topic.articles, topic.coverage, topic.summary])
 
   const handleShare = async () => {
     // Share ONLY the URL — no title, no summary text.
@@ -716,13 +606,14 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
   // We wait until BOTH fetches complete (not loading) before reporting.
   React.useEffect(() => {
     if (!onReportBroken) return
-    if (summaryLoading) return // summary fetch still in progress
+    if (articlesLoading) return // article fetch still in progress
     // Check if articles are also empty (displayTopic fetch completed but
     // found nothing — displayTopic is null when fetch completed with no
     // results OR when articles were already present)
     const hasArticles = leftArticles.length + centerArticles.length + rightArticles.length > 0
-    const hasSummary = !summaryError && summary && summary.length > 20
-    if (!hasArticles && !hasSummary) {
+    const hasSummary = Boolean(summary && summary.length > 20)
+    // A fetch error is not a broken story: keep the dialog and the plain note.
+    if (!hasArticles && !hasSummary && !articlesLoadNotice) {
       // Both failed — report broken after a short delay (lets the user
       // see the error state briefly before the detail closes)
       const timer = setTimeout(() => {
@@ -731,7 +622,7 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
       }, 3000)
       return () => clearTimeout(timer)
     }
-  }, [summaryLoading, summaryError, summary, leftArticles.length, centerArticles.length, rightArticles.length, onReportBroken, topic.topicId, onClose])
+  }, [articlesLoading, articlesLoadNotice, summary, leftArticles.length, centerArticles.length, rightArticles.length, onReportBroken, topic.topicId, onClose])
 
   // ── Desktop full page vs mobile sheet ──
   // Captured ONCE at mount (this component only renders client-side after
@@ -1032,6 +923,13 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
           {topic.title}
         </h1>
 
+        {/* Story's own summary at the top — hidden when empty. */}
+        <StoryDialogSummary
+          summary={summary || ''}
+          onAskAi={() => setAskAiOpen(true)}
+          askAiButtonRef={askAiButtonRef}
+        />
+
         {/* Why this story — the one-line reason it is in the feed. */}
         <p className="mb-4 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
           <strong className="text-foreground">Why this story:</strong>{' '}
@@ -1157,6 +1055,21 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
             this article. Tap a source name to see its factuality reason.
           </p>
 
+          {articlesLoading && articleCount === 0 && (
+            <p className="rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+              Loading coverage…
+            </p>
+          )}
+
+          {articlesLoadNotice && (
+            <p
+              role="status"
+              className="rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground"
+            >
+              {articleLoadNoticeText(articleCount)}
+            </p>
+          )}
+
           {leftArticles.length > 0 && (
             <SourceGroup
               label="Left"
@@ -1200,7 +1113,11 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
           )}
 
           {/* If NO articles loaded at all (after all fetches), show a message. */}
-          {leftArticles.length === 0 && centerArticles.length === 0 && rightArticles.length === 0 && (
+          {!articlesLoading &&
+            !articlesLoadNotice &&
+            leftArticles.length === 0 &&
+            centerArticles.length === 0 &&
+            rightArticles.length === 0 && (
             <div className="rounded-lg border border-dashed border-border p-6 text-center">
               <p className="text-sm font-semibold text-foreground">No coverage yet</p>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -1209,152 +1126,7 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
             </div>
           )}
         </div>
-        {/* Neutral in-depth summary — hidden entirely if generation fails.
-            Session58 (owner: "remove the writing the summary, it was good
-            before"): the interim wire-snippet + "Writing the full summary…"
-            chip is gone. The good pre-57b behaviour is restored — the
-            shape-stable shimmer skeleton (desktop + mobile) while the real
-            summary generates, the full summary when it lands, and the card
-            hidden when there is none — while KEEPING the session57b fixes
-            that actually mattered: one fetch cycle per topic per mount
-            (no re-generation churn) and the shared SummarySkeleton. */}
-        {summaryLoading ? (
-          <Card className="mb-6 gap-0 p-5 md:p-6">
-            <div className="mb-3 flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-muted-foreground" />
-              <h2 className="text-base font-bold">Neutral Summary</h2>
-              <button
-                ref={askAiButtonRef}
-                onClick={() => setAskAiOpen(true)}
-                className="ml-auto flex items-center gap-1.5 rounded-full p-[2px] bg-gradient-to-r from-purple-500 via-blue-500 to-cyan-400 hover:opacity-90 transition-opacity"
-              >
-                <span className="flex items-center gap-1.5 rounded-full bg-background px-4 py-1.5 text-xs font-semibold">
-                  <MessageCircle className="h-3.5 w-3.5 text-purple-500" />
-                  Ask AI
-                </span>
-              </button>
-            </div>
-            <SummarySkeleton />
-          </Card>
-        ) : summary && !summaryError ? (
-          <Card className="mb-6 gap-0 p-5 md:p-6">
-            <div className="mb-3 flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-muted-foreground" />
-              <h2 className="text-base font-bold">Neutral Summary</h2>
-              <button
-                ref={askAiButtonRef}
-                onClick={() => setAskAiOpen(true)}
-                className="ml-auto flex items-center gap-1.5 rounded-full p-[2px] bg-gradient-to-r from-purple-500 via-blue-500 to-cyan-400 hover:opacity-90 transition-opacity"
-              >
-                <span className="flex items-center gap-1.5 rounded-full bg-background px-4 py-1.5 text-xs font-semibold">
-                  <MessageCircle className="h-3.5 w-3.5 text-purple-500" />
-                  Ask AI
-                </span>
-              </button>
-            </div>
-            <motion.div
-              // [&>*:first-child]:!mt-0 — the sub-headings (h3) carry mt-5
-              // for spacing BETWEEN sections of the summary; on the FIRST
-              // element that stacked with the header's mb-3 into a ~36px
-              // void between "Neutral Summary" and its text (the gap the
-              // users reported). Zero out the first child's top margin.
-              className="space-y-4 text-base leading-relaxed text-foreground/90 md:text-[17px] md:leading-[1.7]"
-              initial="hidden"
-              animate="show"
-              variants={{
-                hidden: {},
-                show: { transition: { staggerChildren: 0.07, delayChildren: 0.04 } },
-              }}
-            >
-              {(() => {
-                // The LLM may use \n\n or \n between heading and paragraph.
-                // Normalise: split on \n\n first, then within each chunk,
-                // if it starts with a known heading pattern, split that off.
-                const knownHeadings = [
-                  'The Big Picture', 'Why It Matters',
-                  'How Different Outlets Are Covering It',
-                  'What Happens Next',
-                  'What Happened', 'The Context', 'Background',
-                  'Different Perspectives', 'Reactions',
-                  'Why It Matters', 'Key Facts', 'Analysis', 'Impact',
-                ]
-                const headingRe = new RegExp(
-                  `^\\*?\\*?(${knownHeadings.join('|')})\\*?\\*?\\s*\\n`,
-                  'i',
-                )
-
-                const chunks = summary?.split('\n\n') || []
-                const elements: React.ReactNode[] = []
-                // Shared stagger item — every heading + paragraph rises in
-                // one after another instead of the whole block appearing at once.
-                const summaryItem = {
-                  hidden: { opacity: 0, y: 6 },
-                  show: {
-                    opacity: 1,
-                    y: 0,
-                    transition: { duration: 0.28, ease: 'easeOut' as const },
-                  },
-                }
-
-                chunks.forEach((chunk, i) => {
-                  // Check for **bold** heading on its own line.
-                  const boldMatch = chunk.match(/^\*\*(.+)\*\*$/)
-                  if (boldMatch) {
-                    // The FIRST element gets no top margin — mt-5 exists
-                    // to separate summary sections; stacked on the header
-                    // it produced the oversized gap users reported.
-                    const isFirst = elements.length === 0
-                    elements.push(
-                      <motion.h3 key={`h-${i}`} variants={summaryItem} className={cn('text-lg font-bold text-foreground mb-1', !isFirst && 'mt-5')}>
-                        {boldMatch[1]}
-                      </motion.h3>,
-                    )
-                    return
-                  }
-
-                  // Check for known heading at the start of the chunk
-                  // followed by \n and then the paragraph.
-                  const headingMatch = chunk.match(headingRe)
-                  if (headingMatch) {
-                    const heading = headingMatch[1]
-                    const rest = chunk.slice(headingMatch[0].length)
-                    const isFirst = elements.length === 0
-                    elements.push(
-                      <motion.h3 key={`h-${i}`} variants={summaryItem} className={cn('text-lg font-bold text-foreground mb-1', !isFirst && 'mt-5')}>
-                        {heading}
-                      </motion.h3>,
-                    )
-                    if (rest.trim()) {
-                      elements.push(<motion.p key={`p-${i}`} variants={summaryItem}>{rest.trim()}</motion.p>)
-                    }
-                    return
-                  }
-
-                  // Also handle inline bold within paragraphs.
-                  const parts = chunk.split(/(\*\*[^*]+\*\*)/g)
-                  if (parts.length > 1) {
-                    elements.push(
-                      <motion.p key={`p-${i}`} variants={summaryItem}>
-                        {parts.map((part, j) => {
-                          const inlineBold = part.match(/^\*\*(.+)\*\*$/)
-                          if (inlineBold) {
-                            return <strong key={j} className="font-bold text-foreground">{inlineBold[1]}</strong>
-                          }
-                          return <span key={j}>{part}</span>
-                        })}
-                      </motion.p>,
-                    )
-                    return
-                  }
-
-                  elements.push(<motion.p key={`p-${i}`} variants={summaryItem}>{chunk}</motion.p>)
-                })
-
-                return elements
-              })()}
-            </motion.div>
-          </Card>
-        ) : null}
+        {/* Story summary now renders at the top of the dialog. */}
 
 
       </div>
@@ -1686,6 +1458,43 @@ function AskAiPanel({
   )
 }
 
+/**
+ * Article summary under a headline. Clamped to two lines with a plain
+ * full-text toggle. Empty summaries render nothing extra.
+ */
+export function ArticleSummary({ description }: { description?: string | null }) {
+  const text = getArticleSummaryText(description)
+  const [expanded, setExpanded] = React.useState(false)
+  if (!text) return null
+  return (
+    <div className="mt-1.5">
+      <p
+        data-article-summary
+        className={cn(
+          'text-xs leading-relaxed text-muted-foreground',
+          !expanded && 'line-clamp-2',
+        )}
+      >
+        {text}
+      </p>
+      {shouldOfferFullArticleSummary(text) && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            setExpanded((value) => !value)
+          }}
+          aria-expanded={expanded}
+          className="mt-1 inline-flex min-h-6 items-center text-[11px] font-semibold text-foreground underline underline-offset-2"
+        >
+          {expanded ? 'Show less' : 'Read full text'}
+        </button>
+      )}
+    </div>
+  )
+}
+
 function SourceGroup({
   label,
   count,
@@ -1714,11 +1523,8 @@ function SourceGroup({
       </p>
       <div className="space-y-2">
         {articles.map((a, i) => (
-          <motion.a
+          <motion.div
             key={a.id}
-            href={a.link}
-            target="_blank"
-            rel="noopener noreferrer"
             initial={{ opacity: 0, y: 8 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: '-20px' }}
@@ -1727,15 +1533,20 @@ function SourceGroup({
               delay: Math.min(i * 0.04, 0.32),
               ease: 'easeOut',
             }}
-            className="block rounded-lg border p-3 transition-colors hover:bg-muted/50"
+            className="rounded-lg border p-3 transition-colors hover:bg-muted/50"
           >
-            <div className="line-clamp-2 text-sm font-medium leading-snug">
+            <a
+              href={a.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block text-sm font-medium leading-snug hover:underline"
+            >
               {a.title}
-            </div>
+            </a>
+            <ArticleSummary description={a.description} />
             <div className="mt-1.5 flex items-center gap-1 text-[10px] text-muted-foreground">
               <Globe className="h-2.5 w-2.5" />
-              {/* Source name — clickable to show factuality rating popover.
-                  Uses stopPropagation so clicking it doesn't open the article. */}
+              {/* Source name — clickable to show factuality rating popover. */}
               <SourceNameWithRating sourceName={a.sourceName} sourceId={a.sourceId} />
               <span className="opacity-50">·</span>
               {a.country}
@@ -1743,7 +1554,7 @@ function SourceGroup({
               {mounted ? formatTime(a.iso) : ""}
               <ExternalLink className="ml-auto h-2.5 w-2.5" />
             </div>
-          </motion.a>
+          </motion.div>
         ))}
       </div>
     </div>

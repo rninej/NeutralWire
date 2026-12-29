@@ -17,7 +17,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { stripNextRuntime, isStaticContentPage } from './static-page-transform.mjs'
-import { verifyHomeExportAssets } from './home-assets.mjs'
+import { verifyHomeExportAssets, verifyStoryExportAssets } from './home-assets.mjs'
 
 const ROOT = process.cwd()
 const SRC_APP = path.join(ROOT, 'src', 'app')
@@ -201,6 +201,8 @@ function postprocess() {
 
   const homeAssets = verifyHomeExportAssets(OUT)
   console.log(`[pages-build] verified ${homeAssets.checked} home JSON assets`)
+  const storyAssets = verifyStoryExportAssets(OUT)
+  console.log(`[pages-build] verified ${storyAssets.checked} story snapshot files`)
 
   const finalFiles = walkFiles(OUT)
   const totalBytes = finalFiles.reduce((sum, f) => sum + f.size, 0)

@@ -116,6 +116,77 @@ export function buildFitReport(storyCount) {
   }
 }
 
+const STORY_ID_RE = /^[A-Za-z0-9_-]+$/
+
+/**
+ * Local/no-credentials fallback: emit a story file for every room topic in
+ * the current public/data snapshot that does not have one yet. Keeps the
+ * build verifier green without re-downloading the snapshot.
+ */
+function backfillExistingStoryFiles() {
+  const manifestPath = path.join(OUT, 'manifest.json')
+  const manifest = fs.existsSync(manifestPath)
+    ? JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+    : {}
+  const storyIds = new Set(
+    Array.isArray(manifest.storyIds)
+      ? manifest.storyIds.filter((id) => typeof id === 'string' && STORY_ID_RE.test(id))
+      : [],
+  )
+  const existing = new Set()
+  const storiesDir = path.join(OUT, 'stories')
+  if (fs.existsSync(storiesDir)) {
+    for (const name of fs.readdirSync(storiesDir)) {
+      if (name.endsWith('.json')) existing.add(name.slice(0, -5))
+    }
+  }
+
+  const topicSources = []
+  const newsDir = path.join(OUT, 'news')
+  if (fs.existsSync(newsDir)) {
+    for (const name of fs.readdirSync(newsDir)) {
+      if (!name.endsWith('.json')) continue
+      try {
+        const room = JSON.parse(fs.readFileSync(path.join(newsDir, name), 'utf8'))
+        if (Array.isArray(room?.topics)) topicSources.push(...room.topics)
+      } catch {
+        // Ignore a malformed room; the build verifier reports missing stories.
+      }
+    }
+  }
+  const topNewsPath = path.join(OUT, 'top-news.json')
+  if (fs.existsSync(topNewsPath)) {
+    try {
+      const topNews = JSON.parse(fs.readFileSync(topNewsPath, 'utf8'))
+      if (Array.isArray(topNews?.topics)) topicSources.push(...topNews.topics)
+    } catch {
+      // Ignore.
+    }
+  }
+
+  let added = 0
+  let manifestChanged = false
+  for (const topic of topicSources) {
+    const id = topic?.topicId
+    if (typeof id !== 'string' || !STORY_ID_RE.test(id)) continue
+    if (!storyIds.has(id)) {
+      storyIds.add(id)
+      manifestChanged = true
+    }
+    if (existing.has(id)) continue
+    write(`stories/${id}.json`, { topic, storedSummary: null })
+    existing.add(id)
+    added++
+  }
+
+  if (added > 0 || manifestChanged) {
+    manifest.storyIds = [...storyIds]
+    manifest.topicCount = manifest.storyIds.length
+    write('manifest.json', manifest)
+    console.log(`[static-export] emitted ${added} missing story files from current rooms`)
+  }
+}
+
 const API = process.env.STATIC_SOURCE === 'live' ? 'https://neutralwire.org' : ''
 const DB_URL =
   process.env.FB_DB_URL ||
@@ -379,6 +450,7 @@ async function main() {
     if (!sa) {
       if (fs.existsSync(path.join(OUT, 'manifest.json')) && !process.env.CI) {
         console.log('[static-export] no credentials locally — keeping existing public/data')
+        backfillExistingStoryFiles()
         return
       }
       console.log('[static-export] no Firebase credentials — seeding from live endpoints')
@@ -404,6 +476,18 @@ async function main() {
   const addedFallbackRooms = roomKeys.filter((key) => !sourceRoomKeys.has(key))
   if (addedFallbackRooms.length > 0) {
     console.log(`[static-export] added ${addedFallbackRooms.length} fallback room files: ${addedFallbackRooms.join(', ')}`)
+  }
+  // Every story in the current rooms must have its own on-demand file, even
+  // when the archive feed did not include it. Keep one file per snapshot topic.
+  if (!data.stories || typeof data.stories !== 'object') data.stories = {}
+  for (const room of Object.values(rooms)) {
+    for (const t of room.topics || []) {
+      const id = t?.topicId
+      if (typeof id !== 'string' || !STORY_ID_RE.test(id)) continue
+      if (!data.stories[id]) {
+        data.stories[id] = { topic: t, storedSummary: null }
+      }
+    }
   }
   for (const [key, room] of Object.entries(rooms)) write(`news/${key}.json`, room)
   for (const [id, story] of Object.entries(data.stories)) write(`stories/${id}.json`, story)

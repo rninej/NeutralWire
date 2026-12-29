@@ -82,6 +82,102 @@ export function ensureHomeRooms(rooms, now = Date.now()) {
   return out
 }
 
+const STORY_ID_RE = /^[A-Za-z0-9_-]+$/
+
+function readJsonFile(file) {
+  try {
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return null
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
+    return parsed && typeof parsed === 'object' ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function addStoryId(ids, value) {
+  if (typeof value !== 'string') return
+  const id = value.trim()
+  if (id && STORY_ID_RE.test(id)) ids.add(id)
+}
+
+/**
+ * Collect every story id in the current snapshot: manifest archive ids,
+ * topic ids in every room JSON and ids in top-news.json.
+ */
+export function collectSnapshotStoryIds(dataDir) {
+  const ids = new Set()
+  const manifest = readJsonFile(path.join(dataDir, 'manifest.json'))
+  if (manifest && Array.isArray(manifest.storyIds)) {
+    for (const id of manifest.storyIds) addStoryId(ids, id)
+  }
+
+  const newsDir = path.join(dataDir, 'news')
+  if (fs.existsSync(newsDir) && fs.statSync(newsDir).isDirectory()) {
+    for (const name of fs.readdirSync(newsDir)) {
+      if (!name.endsWith('.json')) continue
+      const room = readJsonFile(path.join(newsDir, name))
+      if (!room || !Array.isArray(room.topics)) continue
+      for (const topic of room.topics) {
+        if (topic && typeof topic === 'object') addStoryId(ids, topic.topicId)
+      }
+    }
+  }
+
+  const topNews = readJsonFile(path.join(dataDir, 'top-news.json'))
+  if (topNews && Array.isArray(topNews.topics)) {
+    for (const topic of topNews.topics) {
+      if (topic && typeof topic === 'object') addStoryId(ids, topic.topicId)
+    }
+  }
+
+  return [...ids].sort()
+}
+
+/**
+ * Fail the build when any story in the current snapshot has no
+ * /data/stories/<id>.json file (or the file is invalid JSON).
+ */
+export function verifyStoryExportAssets(outDir) {
+  const directData = path.join(outDir, 'data')
+  const dataDir =
+    fs.existsSync(directData) && fs.statSync(directData).isDirectory() ? directData : outDir
+  const ids = collectSnapshotStoryIds(dataDir)
+  const missing = []
+  const invalid = []
+
+  for (const id of ids) {
+    const url = `/data/stories/${id}.json`
+    const file = path.join(dataDir, 'stories', `${id}.json`)
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+      missing.push(url)
+      continue
+    }
+    try {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
+      if (!parsed || typeof parsed !== 'object') invalid.push(url)
+    } catch {
+      invalid.push(url)
+    }
+  }
+
+  if (missing.length > 0 || invalid.length > 0) {
+    const details = []
+    if (missing.length > 0) {
+      const shown = missing.slice(0, 8).join(', ')
+      const more = missing.length > 8 ? ` (+${missing.length - 8} more)` : ''
+      details.push(`missing ${missing.length} story file(s): ${shown}${more}`)
+    }
+    if (invalid.length > 0) {
+      const shown = invalid.slice(0, 8).join(', ')
+      const more = invalid.length > 8 ? ` (+${invalid.length - 8} more)` : ''
+      details.push(`invalid story JSON: ${shown}${more}`)
+    }
+    throw new Error(`Story snapshot files are missing from the static export (${details.join('; ')})`)
+  }
+
+  return { checked: ids.length }
+}
+
 /** Fail the build when any JSON file the home page fetches is missing or invalid. */
 export function verifyHomeExportAssets(outDir) {
   const missing = []
@@ -105,5 +201,6 @@ export function verifyHomeExportAssets(outDir) {
     if (invalid.length > 0) details.push(`invalid JSON: ${invalid.join(', ')}`)
     throw new Error(`Home page JSON assets are not in the static export (${details.join('; ')})`)
   }
-  return { checked: HOME_REQUIRED_JSON_PATHS.length }
+  const storyAssets = verifyStoryExportAssets(outDir)
+  return { checked: HOME_REQUIRED_JSON_PATHS.length, storiesChecked: storyAssets.checked }
 }
