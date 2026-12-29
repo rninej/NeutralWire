@@ -74,6 +74,7 @@ jobs:
       - name: Build static export for GitHub Pages
         env:
           NEXT_PUBLIC_STATIC_HOST: "1"
+          NEXT_PUBLIC_GOATCOUNTER_CODE: ${{ vars.NEXT_PUBLIC_GOATCOUNTER_CODE || '' }}
           DATABASE_URL: "file:./db/custom.db"
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY || 'I310FJgYYRdccYGkTb4jhPOzgkbP_qNGrteI1ZmFffI' }}
         run: bun run build:pages

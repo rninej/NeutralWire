@@ -9,7 +9,7 @@ This roadmap lists the 2027 goals and how we will measure them.
 |---|---|---|
 | GitHub stars | 500+ | GitHub repository stars |
 | GitHub forks | 50+ | GitHub repository forks |
-| Monthly users | 1,000+ | First-party monthly unique visitors on `/stats` (from `/api/stats`), counted without cookies |
+| Monthly visits | 1,000+ | Page views per month on `/stats` (from GoatCounter), counted without cookies |
 | Outside contributors | 10+ people with a merged pull request | GitHub contributors list and merged PRs |
 | Releases | 6+ | GitHub releases |
 | Issue response time | Usually within one week | Time from issue open to the first maintainer reply |
@@ -18,7 +18,7 @@ This roadmap lists the 2027 goals and how we will measure them.
 
 ### M1 — Measurable and ready for contributors (done in v1.1.0)
 
-- First-party monthly unique visitor counter: `/api/stats` and the public `/stats` page.
+- Cookieless visit counter from GoatCounter on the public `/stats` page.
 - Vercel Web Analytics stays on as a second view (it only counts after a visitor accepts cookies).
 - README rewrite with screenshots, issue and pull request templates, code of conduct.
 - CI on every push and pull request: install, lint, typecheck, build.

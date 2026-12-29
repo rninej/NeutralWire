@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/privacy' },
 }
 
-const LAST_UPDATED = '24 December 2026'
+const LAST_UPDATED = '29 December 2026'
 const CONTACT_EMAIL = 'moneyisbroken@gmail.com'
 
 const SECTION_ICON = 'mt-1 h-5 w-5 shrink-0 text-foreground/70'
@@ -111,8 +111,8 @@ export default function PrivacyPage() {
             v="Anonymous page views, referrer domain, browser, device type, operating system, approximate country, and timing. Only collected after you accept analytics in the cookie banner."
           />
           <Row
-            k="Monthly visitor count (always on, cookie-free)"
-            v="A one-way salted hash of your IP address, browser user agent and the current month (plus an all-time hash without the month). It is used only to count unique visitors per month, shown on /stats. We never store the raw IP address, and the hash cannot be reversed. No cookie is set. Crawlers that identify themselves are not counted; some automated traffic may still be recorded."
+            k="Visitor count (always on, cookie-free)"
+            v="NeutralWire uses GoatCounter, a cookieless analytics service, to count page views on the public site. It receives the page path and the referring site, sets no cookies and stores no IP address or personal data. The totals are shown on /stats as page views, not unique people. You can block the script with an ad blocker; the site still works."
           />
         </div>
 
@@ -173,6 +173,11 @@ export default function PrivacyPage() {
         <Li>
           <b>Google Firebase</b> — stores the news cache and the per-device and account records
           described above (servers in Europe).
+        </Li>
+        <Li>
+          <b>GoatCounter</b> — counts public page views for /stats without cookies, without
+          storing your IP address and without personal data. It follows GoatCounter&apos;s privacy
+          policy.
         </Li>
         <Li>
           <b>Google (Sign-In)</b> — if you use Google Sign-In, Google verifies you and passes your

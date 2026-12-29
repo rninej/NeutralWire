@@ -33,8 +33,8 @@ the outlet labels.
 - **Auto country detection.** Shows local news based on your country.
 - **Themes and PWA.** Many light/dark themes; installs as a Progressive Web App.
 - **Web Push.** Optional notifications for new stories.
-- **Public monthly counter.** `/stats` shows unique visitors per month, counted
-  without cookies.
+- **Public visit counter.** `/stats` shows page views this month, today and all
+  time, counted without cookies or personal data.
 
 ![Monthly users page](docs/screenshots/stats.jpg)
 
@@ -73,8 +73,8 @@ Framer Motion · Firebase RTDB · Web Push · PWA
 Pages. `.github/workflows/refresh-static.yml` refreshes the news data, builds
 the export and deploys it every 3 hours, then pings IndexNow. Static files cost
 nothing to serve. Features that need a server (accounts, web push, AI
-summaries, visit counts, custom topics) only run in a self-hosted deployment
-with the secrets set.
+summaries, custom topics) only run in a self-hosted deployment with the
+secrets set. Visit counts work on the static site through GoatCounter.
 
 ## Browser extension
 
@@ -171,11 +171,27 @@ Ideas and plans for 2027 are in [ROADMAP.md](ROADMAP.md).
   `/share/story/<id>.png` as the first `og:image`. Those PNG files are built
   by `scripts/generate-share-cards.mjs` during `prebuild`.
 
+## Visitor count setup
+
+`/stats` uses [GoatCounter](https://www.goatcounter.com/), a free cookieless
+counter. To switch it on:
+
+1. Create a GoatCounter site for `neutralwire.org` and copy its site code
+   (the `MYCODE` part of `https://MYCODE.goatcounter.com`).
+2. In the GoatCounter site settings, turn on **Allow adding visitor counts on
+   your website**.
+3. In GitHub, open the repository **Settings → Secrets and variables →
+   Actions → Variables** and add a variable named
+   `NEXT_PUBLIC_GOATCOUNTER_CODE` with the site code as its value.
+
+Until this variable is set, `/stats` shows a clear notice and no numbers. The
+next 3-hourly build picks up the value. No server and no Vercel are needed.
+
 ## Operations
 
 - `/about` — sources, story grouping, outlet labels and the licence.
 - `/extension` — install page for the browser extension.
-- `/stats` — public monthly unique visitors (from `/api/stats`).
+- `/stats` — public page-view counter (from GoatCounter).
 - `/privacy` — privacy policy.
 - `/debug` — password-gated operations console (analytics, flags, push, mesh).
 - `src/app/api/v1/feed` — public feed API.

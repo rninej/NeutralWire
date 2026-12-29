@@ -1,7 +1,8 @@
 'use client'
 
 /**
- * analytics-gated.tsx — Vercel Web Analytics, cookie-consent gated.
+ * analytics-gated.tsx — Vercel Web Analytics, cookie-consent gated, plus
+ * the cookieless GoatCounter page-view script.
  *
  * Vercel Analytics is aggregate/anonymized, but it's still a
  * "non-necessary" data flow: when the visitor chose "Reject
@@ -14,12 +15,27 @@
  * wrapper keeps the root layout a server component.
  *
  * The static GitHub Pages export sets NEXT_PUBLIC_STATIC_HOST=1; it has
- * no Vercel and no server functions, so no analytics script is rendered.
+ * no Vercel and no server functions, so no Vercel analytics script is
+ * rendered. GoatCounter is loaded only when NEXT_PUBLIC_GOATCOUNTER_CODE
+ * is set; it uses no cookies and stores no personal data.
  */
 
+import { useEffect } from 'react'
 import { Analytics } from '@vercel/analytics/react'
+import { goatCounterCode } from '@/lib/goatcounter'
 
 export function GatedAnalytics() {
+  useEffect(() => {
+    const code = goatCounterCode()
+    if (!code) return
+    if (document.querySelector('script[data-goatcounter]')) return
+    const script = document.createElement('script')
+    script.async = true
+    script.src = 'https://gc.zgo.at/count.js'
+    script.setAttribute('data-goatcounter', `https://${code}.goatcounter.com/count`)
+    document.head.appendChild(script)
+  }, [])
+
   if (process.env.NEXT_PUBLIC_STATIC_HOST === '1') return null
   return (
     <Analytics

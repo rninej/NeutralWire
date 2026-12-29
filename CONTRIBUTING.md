@@ -51,7 +51,7 @@ Create a local `.env` (never commit it) only for the services you need:
 | `FIREBASE_SERVICE_ACCOUNT_BASE64` | Base64-encoded service account JSON (alternative to the above). |
 | `GOOGLE_APPLICATION_CREDENTIALS` | Path to a service account JSON file (alternative). |
 | `ADMIN_PASSWORD_HASH` | SHA-256 hex hash of the admin password for `/debug` and admin APIs. If unset, admin auth fails closed. |
-| `STATS_HASH_SALT` | Optional secret salt for the monthly visitor counter (`/api/stats`). |
+| `NEXT_PUBLIC_GOATCOUNTER_CODE` | Public GoatCounter site code for the `/stats` visit counter. If unset, `/stats` shows a notice and no numbers. |
 
 AI provider keys, Resend, and other optional integrations are read from environment variables where used. See the code under `src/lib/` for the exact names.
 

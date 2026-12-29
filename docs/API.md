@@ -1,6 +1,6 @@
 # Public API Reference
 
-Reference for NeutralWire's public read endpoints and visitor stats endpoint, matching the route handlers in `src/app/api/` and `src/app/feed.xml/route.ts`.
+Reference for NeutralWire's public read endpoints, matching the route handlers in `src/app/api/` and `src/app/feed.xml/route.ts`. The public `/stats` page uses the external GoatCounter counter, not a local endpoint.
 
 All example URLs below assume `https://neutralwire.org` (replace with `http://localhost:3000` when running locally).
 
@@ -10,72 +10,9 @@ All example URLs below assume `https://neutralwire.org` (replace with `http://lo
 
 | Endpoint | Method | Access | Purpose |
 | --- | --- | --- | --- |
-| `/api/stats` | `GET` | Public | Current month and all-time unique visitor totals |
-| `/api/stats` | `POST` | Public (same-origin browser ping) | Record one visit for the current month and return stats |
 | `/api/news` | `GET` | Public | Aggregated story feed by category/topic |
 | `/api/v1/feed` | `GET` | API key (`Authorization: Bearer` or `?key=`) | Versioned JSON feed for built-in and custom topics |
 | `/feed.xml` | `GET` | Public | RSS 2.0 feed of the top wire (`30` items max) |
-
----
-
-## `GET /api/stats`
-
-- **URL:** `/api/stats`
-- **Method:** `GET`
-- **Access:** Public (no API key or admin auth required)
-- **Query parameters:** None
-- **Caching:** `Cache-Control: public, s-maxage=86400, stale-while-revalidate=604800`
-
-Returns the current UTC month's unique visitor count and the all-time total without recording a visit.
-
-### Example request
-
-```bash
-curl https://neutralwire.org/api/stats
-```
-
-### Example response
-
-```json
-{
-  "month": "2026-12",
-  "monthLabel": "December 2026",
-  "monthlyVisitors": 42,
-  "totalVisitors": 318,
-  "updatedAt": "2026-12-24T08:00:00.000Z"
-}
-```
-
----
-
-## `POST /api/stats`
-
-- **URL:** `/api/stats`
-- **Method:** `POST`
-- **Access:** Public (first-party same-origin browser ping; crawler user agents and cross-site or originless `POST` requests return current stats without incrementing)
-- **Query parameters:** None
-- **Caching:** `Cache-Control: no-store`
-
-Records at most one visit per visitor per UTC month (using a salted SHA-256 hash of month, IP address, and `User-Agent` — see `src/lib/stats.ts`) and returns the same JSON shape as `GET /api/stats`.
-
-### Example request
-
-```bash
-curl -X POST https://neutralwire.org/api/stats \
-  -H "Origin: https://neutralwire.org"
-```
-
-### Example response
-
-```json
-{
-  "month": "2026-12",
-  "monthLabel": "December 2026",
-  "monthlyVisitors": 43,
-  "totalVisitors": 319,
-  "updatedAt": "2026-12-24T08:00:00.000Z"
-}
-```
 
 ---
 
