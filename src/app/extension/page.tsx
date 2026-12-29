@@ -20,9 +20,9 @@ import {
 export const metadata: Metadata = {
   title: `${SITE_NAME} browser extension — left, centre and right on any news article`,
   description:
-    'The NeutralWire browser extension shows how left, centre and right outlets cover the same story while you read any news article. It is free, open source and needs no account. Install from Firefox Add-ons when Mozilla approves it, or download the .xpi or .zip now to load it yourself.',
+    'The NeutralWire browser extension shows how left, centre and right outlets cover the same story while you read any news article. It is free, open source and needs no account. Mozilla review is still pending; testers can download the .xpi for Firefox or .zip for Chrome and Edge now.',
   alternates: { canonical: '/extension' },
-  robots: { index: false, follow: true },
+  robots: { index: false, follow: true, noarchive: true },
   openGraph: {
     title: 'NeutralWire browser extension',
     description:
@@ -154,6 +154,19 @@ export default function ExtensionPage() {
         </figure>
       </div>
 
+      <H2 icon={<MousePointerClick className={SECTION_ICON} />}>
+        Test the download before Mozilla review
+      </H2>
+      <P>
+        Mozilla review is still pending. This download is for testers. Firefox
+        blocks unsigned add-ons by default.
+      </P>
+      <p className="mb-3 text-sm leading-relaxed text-muted-foreground">
+        When Mozilla approves the add-on, install it from Firefox Add-ons.
+        Until then, use one of the two Firefox paths or the Chrome and Edge
+        steps below.
+      </p>
+
       <H2 icon={<Download className={SECTION_ICON} />}>
         Option 1: install from Firefox Add-ons
       </H2>
@@ -188,6 +201,11 @@ export default function ExtensionPage() {
         lasts until you close the browser.
       </P>
       <P>
+        To keep it installed, use a Firefox build that allows unsigned add-ons:
+        open <Code>about:addons</Code>, click the gear icon, choose{' '}
+        <strong>Install Add-on From File</strong>, and pick the .xpi file.
+      </P>
+      <P>
         Firefox 142 or later is needed. You can download the same file here:{' '}
         <a href={EXTENSION_XPI_PATH} download className="underline">
           {EXTENSION_XPI_PATH}
@@ -198,18 +216,26 @@ export default function ExtensionPage() {
       <H2 icon={<Puzzle className={SECTION_ICON} />}>
         Option 3: run it in Chrome and Edge
       </H2>
+      <ol className="mb-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-muted-foreground">
+        <li>
+          Download the{' '}
+          <a href={EXTENSION_ZIP_PATH} download className="underline">
+            .zip
+          </a>{' '}
+          and unzip it to a folder.
+        </li>
+        <li>
+          Open <Code>chrome://extensions</Code> in Chrome or{' '}
+          <Code>edge://extensions</Code> in Edge, then turn on{' '}
+          <strong>Developer mode</strong>.
+        </li>
+        <li>
+          Click <strong>Load unpacked</strong> and pick the folder you
+          unzipped.
+        </li>
+      </ol>
       <P>
-        Download the{' '}
-        <a href={EXTENSION_ZIP_PATH} download className="underline">
-          .zip
-        </a>
-        , unzip it, open <Code>chrome://extensions</Code>, turn on{' '}
-        <strong>Developer mode</strong>, <strong>Load unpacked</strong>, pick
-        the folder.
-      </P>
-      <P>
-        Chrome and Edge 121 or later are needed. In Edge, open{' '}
-        <Code>edge://extensions</Code> instead. You can download the same file
+        Chrome and Edge 121 or later are needed. You can download the same file
         here:{' '}
         <a href={EXTENSION_ZIP_PATH} download className="underline">
           {EXTENSION_ZIP_PATH}
