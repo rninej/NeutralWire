@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from '@/components/no-prefetch-link'
-import { ArrowLeft, ExternalLink, Scale, Users } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, ExternalLink, Scale, Users } from 'lucide-react'
 import { NEWS_SOURCES } from '@/lib/news-sources'
 import {
   readStaticJson,
@@ -328,6 +328,13 @@ export function MediaBiasChartView({ chart }: { chart: MediaBiasChart }) {
         >
           All outlets
           <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+        </Link>
+        <Link
+          href="/compare"
+          className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
+        >
+          <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden />
+          Compare two outlets
         </Link>
         <Link
           href="/free-ground-news-alternative"

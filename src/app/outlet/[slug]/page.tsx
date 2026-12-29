@@ -16,6 +16,8 @@ import {
 } from '@/lib/outlet-pages'
 import { buildOutletSlugs } from '@/lib/outlet-slugs'
 import type { OpenDataSource } from '@/lib/open-data-schema'
+import type { ComparePair } from '@/lib/compare-pages'
+import { readCompareData } from '@/lib/compare-data'
 
 export const dynamic = 'force-static'
 export const dynamicParams = false
@@ -97,7 +99,13 @@ function formatDate(ms: number | null): string {
   })
 }
 
-export function OutletPageView({ data }: { data: OutletPageData }) {
+export function OutletPageView({
+  data,
+  comparePairs = [],
+}: {
+  data: OutletPageData
+  comparePairs?: ComparePair[]
+}) {
   const meta = SECTION_META[data.leaning]
   const countLine =
     data.storyCount === null
@@ -170,6 +178,36 @@ export function OutletPageView({ data }: { data: OutletPageData }) {
         </ul>
       )}
 
+      {comparePairs.length > 0 && (
+        <section data-outlet-compares className="mt-8">
+          <h2 className="mb-2 text-lg font-bold">
+            Compare {data.name} with another outlet
+          </h2>
+          <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
+            These pages show stories that both outlets covered in the last
+            snapshot, with their headlines side by side.
+          </p>
+          <ul className="divide-y divide-border rounded-xl border border-border">
+            {comparePairs.map((pair) => {
+              const other = pair.a.id === data.id ? pair.b : pair.a
+              return (
+                <li key={pair.key} data-compare-link={pair.key} className="px-4 py-3">
+                  <Link
+                    href={`/compare/${pair.key}`}
+                    className="text-sm font-semibold hover:underline"
+                  >
+                    {pair.a.name} vs {pair.b.name} coverage
+                  </Link>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {pair.sharedCount} shared {pair.sharedCount === 1 ? 'story' : 'stories'}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
       <div className="mt-8 flex flex-wrap gap-3 text-sm">
         <Link
           href="/outlets"
@@ -210,7 +248,8 @@ export default async function OutletPage({ params }: OutletProps) {
   const { outlets, stories } = readOutletsAndStories()
   const data = buildOutletPageData(outlets, stories, slug)
   if (!data) notFound()
-  return <OutletPageView data={data} />
+  const comparePairs = readCompareData().pairsByOutletId.get(data.id) ?? []
+  return <OutletPageView data={data} comparePairs={comparePairs} />
 }
 
 // Re-export for tests that want to build the same data from sample inputs.
