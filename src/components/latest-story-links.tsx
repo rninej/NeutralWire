@@ -1,54 +1,124 @@
-import { readStoryIndex } from '@/lib/static-data'
-import { HOME_LATEST_STORY_LINKS, selectNewestStoryPages } from '@/lib/story-pages'
+import Link from 'next/link'
+import { readTopStories } from '@/lib/top-stories-data'
+import { readStoryPageCount } from '@/lib/all-stories-data'
+import {
+  allStoriesHref,
+  allStoriesPageCount,
+} from '@/lib/all-stories'
+import { buildTopStoriesSearchScript } from '@/lib/top-stories'
 
 /**
- * Server-rendered internal links to the newest built story pages.
- * Plain anchors only; all links are in the static HTML so crawlers can reach
- * every built story page without running the client feed.
+ * Server-rendered top 20 stories with their left/centre/right outlet split,
+ * a plain client-side search box that loads top-stories.json only on typing,
+ * and links to every paginated /all-stories page.
+ *
+ * The full story-page list moved to /all-stories to keep the home HTML light.
  */
 export function LatestStoryLinks() {
-  const stories = selectNewestStoryPages(readStoryIndex(), HOME_LATEST_STORY_LINKS)
-  if (stories.length === 0) return null
-  const visible = stories.slice(0, 12)
-  const rest = stories.slice(12)
-  const linkClass = 'hover:underline'
+  const stories = readTopStories()
+  const totalStories = readStoryPageCount()
+  const totalPages = allStoriesPageCount(totalStories)
+  const pages = Array.from({ length: totalPages }, (_, index) => index + 1)
 
   return (
     <section
+      data-home-top-stories
       aria-labelledby="latest-stories-heading"
       className="mx-auto max-w-[1440px] px-4 pb-8 lg:px-6"
     >
-      <h2
-        id="latest-stories-heading"
-        className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground"
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <h2
+          id="latest-stories-heading"
+          className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground"
+        >
+          Top stories
+        </h2>
+        <Link
+          href="/all-stories"
+          data-all-stories-link
+          className="text-xs font-semibold underline"
+        >
+          All stories
+        </Link>
+      </div>
+
+      <label htmlFor="top-stories-search" className="sr-only">
+        Search top stories
+      </label>
+      <input
+        id="top-stories-search"
+        data-top-stories-search
+        type="search"
+        placeholder="Search top stories by headline, outlet or lean"
+        autoComplete="off"
+        spellCheck={false}
+        className="mb-2 w-full max-w-md rounded-md border border-border bg-background px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-ring"
+      />
+      <p
+        id="top-stories-search-status"
+        data-top-stories-status
+        aria-live="polite"
+        className="mb-2 text-xs text-muted-foreground"
       >
-        Latest stories
-      </h2>
-      <ul className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2 lg:grid-cols-3">
-        {visible.map((story) => (
-          <li key={story.id} className="truncate">
-            <a href={`/story/${encodeURIComponent(story.id)}`} className={linkClass}>
+        Showing the {stories.length} newest stories.
+      </p>
+
+      <ul
+        id="top-stories-list"
+        data-top-stories-list
+        className="divide-y divide-border border-y border-border"
+      >
+        {stories.map((story) => (
+          <li
+            key={story.id}
+            data-top-story
+            data-story-id={story.id}
+            className="flex flex-col gap-0.5 py-1.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3"
+          >
+            <Link
+              href={`/story/${encodeURIComponent(story.id)}`}
+              className="text-xs font-medium hover:underline"
+            >
               {story.title}
-            </a>
+            </Link>
+            <span
+              data-story-split
+              className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
+            >
+              Left {story.counts.left} · Centre {story.counts.center} · Right{' '}
+              {story.counts.right}
+            </span>
           </li>
         ))}
       </ul>
-      {rest.length > 0 ? (
-        <details className="mt-2 text-xs">
-          <summary className="cursor-pointer text-muted-foreground hover:underline">
-            More latest stories ({rest.length})
-          </summary>
-          <ul className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
-            {rest.map((story) => (
-              <li key={story.id} className="truncate">
-                <a href={`/story/${encodeURIComponent(story.id)}`} className={linkClass}>
-                  {story.title}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </details>
+      {stories.length === 0 ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Story links are not in this snapshot.
+        </p>
       ) : null}
+
+      <nav
+        aria-label="All stories pages"
+        className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+      >
+        <span>All {totalStories} story pages:</span>
+        {pages.map((page) => (
+          <Link
+            key={page}
+            href={allStoriesHref(page)}
+            className="hover:underline"
+          >
+            {page}
+          </Link>
+        ))}
+      </nav>
+
+      <script
+        data-top-stories-script
+        dangerouslySetInnerHTML={{
+          __html: buildTopStoriesSearchScript(),
+        }}
+      />
     </section>
   )
 }
