@@ -24,10 +24,10 @@ function makeStories(count: number) {
 }
 
 describe('static story page selection', () => {
-  test('build count constants are 1000', () => {
+  test('story page cap stays 1000 and home keeps the top 20 links', () => {
     expect(STORY_PAGE_LIMIT).toBe(1000)
     expect(SITEMAP_STORY_LIMIT).toBe(1000)
-    expect(HOME_LATEST_STORY_LINKS).toBe(1000)
+    expect(HOME_LATEST_STORY_LINKS).toBe(20)
   })
 
   test('selects the newest 1000 stories first by latestSeen', () => {

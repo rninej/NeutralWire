@@ -96,6 +96,8 @@ describe('static content page transform', () => {
     expect(isStaticContentPage('outlet/bbc-news/index.html')).toBe(true)
     expect(isStaticContentPage('media-bias-chart/index.html')).toBe(true)
     expect(isStaticContentPage('embed/docs/index.html')).toBe(true)
+    expect(isStaticContentPage('all-stories/index.html')).toBe(true)
+    expect(isStaticContentPage('all-stories/2/index.html')).toBe(true)
     expect(isStaticContentPage('index.html')).toBe(false)
     expect(isStaticContentPage('outlets/index.html')).toBe(false)
     expect(isStaticContentPage('embed/index.html')).toBe(false)

@@ -4,6 +4,7 @@
  */
 
 import { STORY_PAGE_LIMIT } from './story-pages'
+import { ALL_STORIES_PER_PAGE, allStoriesPageCount } from './all-stories'
 
 export const SITEMAP_STORY_LIMIT = STORY_PAGE_LIMIT
 
@@ -99,6 +100,17 @@ export function buildSitemapEntries(
     changeFrequency: 'weekly',
     priority: 0.7,
   })
+
+  const listedStories = Math.min(opts.stories.length, max)
+  const allStoriesPages = allStoriesPageCount(listedStories, ALL_STORIES_PER_PAGE)
+  for (let page = 1; page <= allStoriesPages; page++) {
+    entries.push({
+      url: page === 1 ? `${base}/all-stories` : `${base}/all-stories/${page}`,
+      lastModified: now,
+      changeFrequency: 'daily',
+      priority: page === 1 ? 0.8 : 0.5,
+    })
+  }
 
   const seenOutlets = new Set<string>()
   for (const outlet of opts.outlets ?? []) {

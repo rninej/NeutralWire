@@ -1,8 +1,8 @@
-// NeutralWire service worker v32: network-first pages, cache-first static assets,
+// NeutralWire service worker v33: network-first pages, cache-first static assets,
 // versioned caches, offline visited pages, push notifications, stats/counter bypass.
-const SHELL_CACHE = 'neutralwire-shell-v32'
-const API_CACHE = 'neutralwire-api-v32'
-const IMG_CACHE = 'neutralwire-img-v32'
+const SHELL_CACHE = 'neutralwire-shell-v33'
+const API_CACHE = 'neutralwire-api-v33'
+const IMG_CACHE = 'neutralwire-img-v33'
 const CURRENT_CACHES = new Set([SHELL_CACHE, API_CACHE, IMG_CACHE])
 const STATIC_ASSETS = ['/manifest.webmanifest', '/manifest.json', '/favicon-32.png', '/icon-192.png', '/icon-512.png', '/']
 const MAX_API_ENTRIES = 60
