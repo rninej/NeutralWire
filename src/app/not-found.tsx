@@ -30,6 +30,8 @@ export default function NotFound() {
             alt=""
             width={30}
             height={30}
+            loading="lazy"
+            decoding="async"
             className="h-[30px] w-[30px] rounded-md ring-1 ring-black/10 dark:ring-white/20"
           />
           <span className="text-base font-extrabold tracking-tight">{SITE_NAME}</span>
@@ -39,7 +41,7 @@ export default function NotFound() {
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 py-16 text-center">
         <div className="flex items-center gap-1.5" aria-hidden>
           <span className="h-2.5 w-2.5 rounded-full bg-blue-500" />
-          <span className="h-2.5 w-2.5 rounded-full bg-zinc-400" />
+          <span className="h-2.5 w-2.5 rounded-full bg-gray-400" />
           <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
         </div>
         <h1 className="mt-4 text-3xl font-extrabold tracking-tight">
