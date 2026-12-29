@@ -96,6 +96,10 @@ export default function OutletsPage() {
         . See the same list as a visual{' '}
         <Link href="/media-bias-chart" className="underline">
           media bias chart
+        </Link>{' '}
+        or the{' '}
+        <Link href="/compare" className="underline">
+          outlet comparisons
         </Link>
         .
       </P>

@@ -9,6 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { buildOpenData, parseNewsSources } from '../src/lib/open-data-core.mjs'
 import { buildRelatedStories } from '../src/lib/story-related.mjs'
+import { buildStoryCompares } from '../src/lib/compare-story-core.mjs'
 
 const ROOT = process.cwd()
 const DATA_DIR = path.join(ROOT, 'public', 'data')
@@ -99,6 +100,17 @@ function main() {
     JSON.stringify({ updatedAt: new Date().toISOString(), stories: related }),
   )
   console.log(`[open-data] wrote related stories for ${Object.keys(related).length} story pages`)
+
+  // Outlet comparison links for each built story page. Small map so story
+  // pages do not need to load the full open-data or compare dataset.
+  const compares = buildStoryCompares(openData, storyIds)
+  fs.writeFileSync(
+    path.join(DATA_DIR, 'story-compares.json'),
+    JSON.stringify({ updatedAt: new Date().toISOString(), ...compares }),
+  )
+  console.log(
+    `[open-data] wrote compare links for ${Object.keys(compares.stories).length} story pages`,
+  )
 }
 
 function outletsLine(data) {

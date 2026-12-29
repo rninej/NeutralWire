@@ -23,6 +23,13 @@ export interface RelatedStoryLink {
   latestSeen?: number
 }
 
+export interface StoryCompareLink {
+  key: string
+  a: { name: string }
+  b: { name: string }
+  sharedCount: number
+}
+
 function readJson<T>(rel: string): T | null {
   try {
     const file = path.join(DATA_DIR, rel)
@@ -65,6 +72,40 @@ export function readStoryPageIds(): string[] {
     ids.push(id)
   }
   return ids
+}
+
+let comparesMemo: Record<string, StoryCompareLink[]> | undefined
+
+function readStoryComparesIndex(): Record<string, StoryCompareLink[]> {
+  if (comparesMemo !== undefined) return comparesMemo
+  const map: Record<string, StoryCompareLink[]> = {}
+  const raw = readJson<{ stories?: unknown }>('story-compares.json')
+  const stories = raw?.stories
+  if (stories && typeof stories === 'object') {
+    for (const [key, rows] of Object.entries(stories as Record<string, unknown>)) {
+      if (!Array.isArray(rows)) continue
+      const clean: StoryCompareLink[] = []
+      for (const row of rows) {
+        if (!row || typeof row !== 'object') continue
+        const item = row as { key?: unknown; a?: { name?: unknown }; b?: { name?: unknown }; sharedCount?: unknown }
+        if (typeof item.key !== 'string' || !item.key.trim()) continue
+        const aName = typeof item.a?.name === 'string' ? item.a.name : ''
+        const bName = typeof item.b?.name === 'string' ? item.b.name : ''
+        const count = Number(item.sharedCount)
+        if (!aName || !bName || !Number.isFinite(count) || count <= 0) continue
+        clean.push({ key: item.key.trim(), a: { name: aName }, b: { name: bName }, sharedCount: count })
+      }
+      map[key] = clean
+    }
+  }
+  comparesMemo = map
+  return map
+}
+
+/** Up to 3 compare pages for pairs of outlets in one built story group. */
+export function readStoryCompares(id: string): StoryCompareLink[] {
+  if (!STORY_ID_RE.test(id)) return []
+  return readStoryComparesIndex()[id] || []
 }
 
 let relatedMemo: Record<string, RelatedStoryLink[]> | undefined

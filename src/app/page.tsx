@@ -4,6 +4,8 @@ import { readStaticFlags } from '@/lib/static-data'
 import { VideoWatchProvider, VideoPreviewProvider } from '@/lib/video-watch'
 import { StarOnGitHub } from '@/components/star-on-github'
 import { LatestStoryLinks } from '@/components/latest-story-links'
+import { CompareStrip } from '@/components/compare-strip'
+import { readCompareData } from '@/lib/compare-data'
 import { FeedErrorBoundary } from '@/components/feed-error-boundary'
 import { FeedFailureNotice } from '@/components/feed-failure-notice'
 import PageClient from './page-client'
@@ -70,6 +72,7 @@ export default async function HomePage() {
         </FeedErrorBoundary>
         <FeedFailureNotice />
         <LatestStoryLinks />
+        <CompareStrip pairs={readCompareData().pairs} />
         {/* Quiet second row of the site footer: open data and GitHub star. */}
         <footer className="-mt-2 bg-muted/30 pb-4">
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-center gap-3 px-4 text-center text-xs text-muted-foreground lg:px-6">
@@ -78,6 +81,12 @@ export default async function HomePage() {
             </Link>
             <Link href="/outlets" className="hover:underline">
               Outlets
+            </Link>
+            <Link href="/compare" className="hover:underline">
+              Compare
+            </Link>
+            <Link href="/media-bias-chart" className="hover:underline">
+              Media bias chart
             </Link>
             <Link href="/embed/docs" className="hover:underline">
               Embed widget
