@@ -56,6 +56,26 @@ function main() {
       fs.statSync(OUT_FILE).size / 1024
     ).toFixed(0)} KB)`,
   )
+
+  // Small newest-first id list for /story/[id] generateStaticParams. Keeps the
+  // story page build-time reader to one small file instead of open-data.json.
+  const PAGE_LIMIT = 1000
+  const storyIds = (openData.stories || [])
+    .map((s) => ({ id: String(s?.id || '').trim(), latestSeen: Number(s?.latestSeen) }))
+    .filter((s) => /^[A-Za-z0-9_-]+$/.test(s.id) && s.id.length > 0)
+    .sort((a, b) => {
+      const at = Number.isFinite(a.latestSeen) && a.latestSeen > 0 ? a.latestSeen : -Infinity
+      const bt = Number.isFinite(b.latestSeen) && b.latestSeen > 0 ? b.latestSeen : -Infinity
+      if (at !== bt) return bt - at
+      return a.id.localeCompare(b.id)
+    })
+    .slice(0, PAGE_LIMIT)
+    .map((s) => s.id)
+  fs.writeFileSync(
+    path.join(DATA_DIR, 'story-pages.json'),
+    JSON.stringify({ updatedAt: new Date().toISOString(), storyIds }),
+  )
+  console.log(`[open-data] wrote ${storyIds.length} story-page ids to public/data/story-pages.json`)
 }
 
 function outletsLine(data) {

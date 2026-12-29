@@ -16,6 +16,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { spawnSync } from 'node:child_process'
+import { stripNextRuntime, isStaticContentPage } from './static-page-transform.mjs'
 
 const ROOT = process.cwd()
 const SRC_APP = path.join(ROOT, 'src', 'app')
@@ -91,13 +92,54 @@ function postprocess() {
   // Do not let GitHub Pages run Jekyll over _next/.
   fs.writeFileSync(path.join(OUT, '.nojekyll'), '')
 
+  // Slim the exported room JSON files the home page loads: strip per-topic
+  // articles arrays so every feed file is well under 100 KB. Per-story
+  // articles stay available in /data/stories/<id>.json for detail opens.
+  const outNewsDir = path.join(OUT, 'data', 'news')
+  if (fs.existsSync(outNewsDir)) {
+    let slimmed = 0
+    for (const entry of fs.readdirSync(outNewsDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.json')) continue
+      const file = path.join(outNewsDir, entry.name)
+      try {
+        const room = JSON.parse(fs.readFileSync(file, 'utf8'))
+        if (!room || typeof room !== 'object') continue
+        const slim = {
+          ...room,
+          topics: (Array.isArray(room.topics) ? room.topics : []).map((topic) => {
+            if (!topic || typeof topic !== 'object') return topic
+            const { articles: _articles, ...rest } = topic
+            return rest
+          }),
+        }
+        fs.writeFileSync(file, JSON.stringify(slim))
+        slimmed++
+      } catch {
+        // Leave one malformed room unchanged; the other files still shrink.
+      }
+    }
+    console.log(`[pages-build] slimmed ${slimmed} home room JSON files`)
+  }
+
   // Point every exported HTML page's manifest link at /manifest.webmanifest.
+  // Story and outlet pages are fully server-rendered with no interactive app,
+  // so strip Next's hydration/RSC runtime from them (keeps CSS + inline copy).
   for (const f of walkFiles(OUT)) {
     if (!f.rel.endsWith('.html')) continue
-    const html = fs.readFileSync(f.full, 'utf8')
+    let html = fs.readFileSync(f.full, 'utf8')
+    let changed = false
     if (html.includes('href="/manifest.json"')) {
-      fs.writeFileSync(f.full, html.replaceAll('href="/manifest.json"', 'href="/manifest.webmanifest"'))
+      html = html.replaceAll('href="/manifest.json"', 'href="/manifest.webmanifest"')
+      changed = true
     }
+    if (isStaticContentPage(f.rel)) {
+      const stripped = stripNextRuntime(html)
+      if (stripped !== html) {
+        html = stripped
+        changed = true
+      }
+    }
+    if (changed) fs.writeFileSync(f.full, html)
   }
 
   // PWA files must survive into the static export.
