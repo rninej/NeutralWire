@@ -1,47 +1,56 @@
-'use client'
-
-import { useEffect, useRef, useState } from 'react'
 import { blueskyShareUrl, whatsappShareUrl, xShareUrl } from '@/lib/share'
+
+const COPY_SCRIPT = `
+(function () {
+  function fallbackCopy(text) {
+    var area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand('copy'); } finally { document.body.removeChild(area); }
+  }
+  function markCopied(button) {
+    var label = button.querySelector('[data-nw-copy-label]');
+    var status = button.parentElement && button.parentElement.parentElement
+      ? button.parentElement.parentElement.querySelector('[data-nw-copy-status]')
+      : null;
+    if (label) label.textContent = 'Copied';
+    if (status) status.textContent = 'Link copied to clipboard';
+    if (button._nwTimer) clearTimeout(button._nwTimer);
+    button._nwTimer = setTimeout(function () {
+      if (label) label.textContent = 'Copy link';
+      if (status) status.textContent = '';
+    }, 2000);
+  }
+  function copy(button) {
+    var url = button.getAttribute('data-nw-copy-url') || '';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { markCopied(button); }, function () {
+        try { fallbackCopy(url); markCopied(button); } catch (e) {}
+      });
+    } else {
+      try { fallbackCopy(url); markCopied(button); } catch (e) {}
+    }
+  }
+  document.addEventListener('click', function (event) {
+    var target = event.target;
+    var button = target && target.closest ? target.closest('[data-nw-copy-url]') : null;
+    if (!button) return;
+    event.preventDefault();
+    copy(button);
+  });
+})();
+`
 
 /**
  * Share buttons for a story page: X, Bluesky, WhatsApp and copy link.
- * Plain links and one clipboard call. No third-party scripts, no tracking.
- * Every shared link points at the story page on neutralwire.org.
+ * Plain links and one tiny inline clipboard handler. No third-party scripts,
+ * no tracking, and no client framework bundle on static story pages.
  */
 export function ShareButtons({ url, title }: { url: string; title: string }) {
-  const [copied, setCopied] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(() => {
-    return () => {
-      if (timer.current) clearTimeout(timer.current)
-    }
-  }, [])
-
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(url)
-    } catch {
-      // Older browsers: fall back to a temporary text area.
-      try {
-        const area = document.createElement('textarea')
-        area.value = url
-        area.setAttribute('readonly', '')
-        area.style.position = 'fixed'
-        area.style.opacity = '0'
-        document.body.appendChild(area)
-        area.select()
-        document.execCommand('copy')
-        document.body.removeChild(area)
-      } catch {
-        return
-      }
-    }
-    setCopied(true)
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(() => setCopied(false), 2000)
-  }
-
   const btn =
     'inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
 
@@ -87,17 +96,20 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
           </svg>
           WhatsApp
         </a>
-        <button type="button" onClick={copyLink} className={btn} aria-label="Copy link to this story">
+        <button
+          type="button"
+          data-nw-copy-url={url}
+          className={btn}
+          aria-label="Copy link to this story"
+        >
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5" />
             <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.5-1.5" />
           </svg>
-          {copied ? 'Copied' : 'Copy link'}
+          <span data-nw-copy-label>Copy link</span>
         </button>
       </div>
-      <span role="status" aria-live="polite" className="sr-only">
-        {copied ? 'Link copied to clipboard' : ''}
-      </span>
+      <span data-nw-copy-status role="status" aria-live="polite" className="sr-only" />
       <p className="mt-2 text-xs">
         <a
           href="/embed"
@@ -106,6 +118,7 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
           Embed this story
         </a>
       </p>
+      <script dangerouslySetInnerHTML={{ __html: COPY_SCRIPT }} />
     </section>
   )
 }
