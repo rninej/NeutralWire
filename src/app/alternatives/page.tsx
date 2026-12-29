@@ -151,10 +151,19 @@ export default function AlternativesPage() {
       </p>
 
       <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full min-w-[880px] border-collapse text-left text-sm">
+        <table className="w-full min-w-[820px] table-fixed border-collapse text-left text-sm">
           <caption className="sr-only">
             Comparison of NeutralWire, Ground News, AllSides and Memeorandum
           </caption>
+          <colgroup>
+            <col className="w-[11%]" />
+            <col className="w-[15%]" />
+            <col className="w-[15%]" />
+            <col className="w-[9%]" />
+            <col className="w-[16%]" />
+            <col className="w-[19%]" />
+            <col className="w-[15%]" />
+          </colgroup>
           <thead>
             <tr className="border-b border-border bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
               <th scope="col" className="px-3 py-3 font-bold">Tool</th>
