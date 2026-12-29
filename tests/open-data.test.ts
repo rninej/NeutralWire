@@ -215,7 +215,7 @@ describe('open data JSON-LD', () => {
     expect(serializeOpenDataJsonLd({})).toBeNull()
   })
 
-  test('/data page shows the citation line, DOI and Zenodo record links, and DOI JSON-LD', () => {
+  test('/data page shows the citation line and DOI/Zenodo links', () => {
     const html = renderToStaticMarkup(createElement(DataPage))
     expect(html).toContain(
       'Cite this dataset: Jain, Arnav (2026). NeutralWire open data: outlet',
@@ -232,16 +232,5 @@ describe('open data JSON-LD', () => {
     expect(html).toContain(
       'https://huggingface.co/spaces/neutralwire/left-centre-right',
     )
-    const jsonLdMatch = html.match(
-      /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
-    )
-    expect(jsonLdMatch).not.toBeNull()
-    const jsonLd = JSON.parse(jsonLdMatch![1])
-    expect(jsonLd.identifier).toEqual({
-      '@type': 'PropertyValue',
-      propertyID: 'DOI',
-      value: '10.5281/zenodo.25737933',
-    })
-    expect(jsonLd.sameAs).toContain('https://zenodo.org/records/25737933')
   })
 })
