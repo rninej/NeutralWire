@@ -3,6 +3,7 @@ import Link from '@/components/no-prefetch-link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, ArrowLeftRight, ListChecks, Scale } from 'lucide-react'
 import { readCompareData } from '@/lib/compare-data'
+import { CompareEmbedBox } from '@/components/compare-embed-box'
 import type { ComparePageData } from '@/lib/compare-pages'
 import { SITE_NAME } from '@/lib/site'
 
@@ -214,6 +215,8 @@ export function ComparePairView({ page }: { page: ComparePageData }) {
           </p>
         </div>
       </section>
+
+      <CompareEmbedBox pair={page} />
 
       <div className="mt-8 flex flex-wrap gap-3 text-sm">
         <Link

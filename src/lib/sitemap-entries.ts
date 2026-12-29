@@ -34,6 +34,7 @@ export function buildSitemapEntries(
     stories: readonly SitemapStory[]
     outlets?: readonly { slug?: string }[]
     comparePairs?: readonly (string | { pair?: unknown; key?: unknown })[]
+    compareEmbedPairs?: readonly (string | { pair?: unknown; key?: unknown })[]
     reportDates?: readonly string[]
     now?: Date
     maxStories?: number
@@ -118,6 +119,23 @@ export function buildSitemapEntries(
       lastModified: now,
       changeFrequency: 'weekly',
       priority: 0.6,
+    })
+  }
+  const seenCompareEmbedPairs = new Set<string>()
+  for (const entry of opts.compareEmbedPairs ?? []) {
+    const key =
+      typeof entry === 'string'
+        ? entry.trim()
+        : entry && typeof entry === 'object'
+          ? (typeof entry.pair === 'string' ? entry.pair.trim() : typeof entry.key === 'string' ? entry.key.trim() : '')
+          : ''
+    if (!/^[a-z0-9-]+-vs-[a-z0-9-]+$/.test(key) || seenCompareEmbedPairs.has(key)) continue
+    seenCompareEmbedPairs.add(key)
+    entries.push({
+      url: `${base}/embed/compare/${encodeURIComponent(key)}`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.4,
     })
   }
   entries.push({
