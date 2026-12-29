@@ -106,6 +106,13 @@ function main() {
   if (!fs.existsSync(path.join(ROOT, 'public', 'data', 'manifest.json'))) {
     throw new Error('public/data is missing — run scripts/export-static-data.mjs first')
   }
+  const packages = spawnSync(process.execPath, ['scripts/build-extension-packages.mjs'], {
+    cwd: ROOT,
+    stdio: 'inherit',
+  })
+  if (packages.status !== 0) {
+    throw new Error(`extension package build failed with exit ${packages.status}`)
+  }
   fs.rmSync(STASH, { recursive: true, force: true })
   fs.mkdirSync(STASH, { recursive: true })
   let restored = false
