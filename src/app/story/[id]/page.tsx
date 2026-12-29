@@ -5,16 +5,18 @@ import { notFound } from 'next/navigation'
 import type { FeedArticle } from '@/lib/news-aggregator'
 import { isUsefulSummary, isEditionRoundupText } from '@/lib/story-quality'
 import { dedupeTopic } from '@/lib/topic-dedupe'
-import { readStoryPage, readStoryPageIds } from '@/lib/story-page-data'
+import { readStoryPage, readStoryPageIds, readStoryRelated } from '@/lib/story-page-data'
 import { STORY_PAGE_LIMIT } from '@/lib/story-pages'
 import { getRating } from '@/lib/source-ratings'
 import { StaticBiasBar } from '@/components/bias-bar-static'
 import { StorySummaryStatic } from '@/components/story-summary-static'
 import { ShareButtons } from '@/components/share-buttons'
+import { StoryExplanation, StoryShareAction } from '@/components/story-share'
 import { StarOnGitHub } from '@/components/star-on-github'
 import { GoatCounterScript } from '@/components/goatcounter-script'
 import { plural } from '@/lib/plural'
 import { storyShareUrl } from '@/lib/share'
+import { buildStoryShareText } from '@/lib/story-share'
 import {
   buildNewsArticleJsonLd,
   buildStoryMetadata,
@@ -218,6 +220,17 @@ export default async function StoryPage({ params }: StoryProps) {
     (topic.leanLeft || 0) + (topic.leanCenter || 0) + (topic.leanRight || 0)
   const pct = (n: number) =>
     leanTotal > 0 ? Math.round((n / leanTotal) * 100) : 0
+  const shareUrl = storyShareUrl(SITE_URL, id)
+  const shareText = buildStoryShareText(
+    {
+      outlets: articleCount,
+      left: leanCounts.left,
+      centre: leanCounts.center,
+      right: leanCounts.right,
+    },
+    shareUrl,
+  )
+  const relatedStories = readStoryRelated(id)
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -289,6 +302,8 @@ export default async function StoryPage({ params }: StoryProps) {
           {topic.title}
         </h1>
 
+        <StoryExplanation />
+
         {/* ── Story meta: dates + outlet count ── */}
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {firstSeen ? (
@@ -311,11 +326,10 @@ export default async function StoryPage({ params }: StoryProps) {
             : ''}
           , so comparing their headlines shows the full picture.
         </p>
+        {/* Primary share action: real outlet split + story URL. */}
+        <StoryShareAction text={shareText} title={topic.title} />
         {/* One-tap sharing — plain links, no third-party scripts. */}
-        <ShareButtons
-          url={storyShareUrl(SITE_URL, id)}
-          title={topic.title}
-        />
+        <ShareButtons url={shareUrl} title={topic.title} />
 
         {/* ── Bias breakdown: the bar + percentage chips (the at-a-glance
             answer to "how split is the coverage?") ── */}
@@ -477,6 +491,38 @@ export default async function StoryPage({ params }: StoryProps) {
             }
           />
         </div>
+
+        {/* ── Related stories — only pages present in this static export. ── */}
+        {relatedStories.length > 0 ? (
+          <section
+            aria-labelledby="related-stories-heading"
+            className="mt-10"
+          >
+            <h2
+              id="related-stories-heading"
+              className="text-lg font-extrabold tracking-tight"
+            >
+              Related stories
+            </h2>
+            <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-card/40">
+              {relatedStories.map((related) => (
+                <li key={related.id} className="px-4 py-3">
+                  <Link
+                    href={`/story/${encodeURIComponent(related.id)}/`}
+                    className="block text-sm font-semibold leading-snug hover:underline"
+                  >
+                    {related.title}
+                  </Link>
+                  {related.latestSeen ? (
+                    <span className="mt-1 block text-[11px] text-muted-foreground">
+                      {utcDate(related.latestSeen)}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         {/* ── CTA into the interactive app — the brand gradient (blue →
             zinc → red, the same spectrum the whole page speaks) ── */}
