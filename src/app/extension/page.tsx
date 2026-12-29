@@ -11,16 +11,22 @@ import {
 } from 'lucide-react'
 import { SITE_NAME } from '@/lib/site'
 import { StarOnGitHub } from '@/components/star-on-github'
+import {
+  EXTENSION_VERSION,
+  EXTENSION_XPI_PATH,
+  EXTENSION_ZIP_PATH,
+} from '@/lib/extension-package'
 
 export const metadata: Metadata = {
   title: `${SITE_NAME} browser extension — left, centre and right on any news article`,
   description:
-    'The NeutralWire browser extension shows how left, centre and right outlets cover the same story while you read any news article. Free and open source. Works in Firefox 142 or later. It reads only the article you are on, keeps no history and sends nothing to a server.',
+    'The NeutralWire browser extension shows how left, centre and right outlets cover the same story while you read any news article. It is free, open source and needs no account. Install from Firefox Add-ons when Mozilla approves it, or download the .xpi or .zip now to load it yourself.',
   alternates: { canonical: '/extension' },
+  robots: { index: false, follow: true },
   openGraph: {
     title: 'NeutralWire browser extension',
     description:
-      'See how left, centre and right outlets cover the same story while you read any news article. Free and open source.',
+      'See how left, centre and right outlets cover the same story while you read any news article. Free, open source, no account.',
     type: 'website',
     url: '/extension',
     siteName: SITE_NAME,
@@ -56,6 +62,12 @@ function P({ children }: { children: React.ReactNode }) {
   )
 }
 
+function Code({ children }: { children: React.ReactNode }) {
+  return (
+    <code className="rounded bg-muted px-1 py-0.5 text-xs">{children}</code>
+  )
+}
+
 export default function ExtensionPage() {
   return (
     <div className="mx-auto min-h-screen max-w-3xl px-4 py-10 lg:px-6">
@@ -80,34 +92,41 @@ export default function ExtensionPage() {
           NeutralWire browser extension
         </h1>
       </div>
-      <p className="mb-3 text-sm leading-relaxed text-muted-foreground">
-        Read any news article on the web. Click the NeutralWire icon in your
-        browser. A small popup shows how left, centre and right outlets cover
-        the same story, with outlet counts, a lean bar and headlines.
+      <p className="mb-2 text-sm leading-relaxed">
+        The NeutralWire browser extension shows how left, centre and right
+        outlets cover the same story while you read any news article.
+      </p>
+      <p className="mb-3 text-sm font-semibold">
+        It is free, open source and needs no account.
       </p>
       <p className="mb-6 text-sm leading-relaxed text-muted-foreground">
         NeutralWire does not write the news. The extension shows the same
         comparison the site shows, without leaving the page you are reading.
       </p>
 
-      <div className="mb-2">
+      <div className="mb-6 flex flex-wrap gap-2 text-xs">
         <a
-          href={FIREFOX_ADDON_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 rounded-full bg-foreground px-5 py-3 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+          href={EXTENSION_XPI_PATH}
+          download
+          className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
         >
           <Download className="h-4 w-4" aria-hidden />
-          Add to Firefox
+          Download .xpi for Firefox
+        </a>
+        <a
+          href={EXTENSION_ZIP_PATH}
+          download
+          className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
+        >
+          <Download className="h-4 w-4" aria-hidden />
+          Download .zip for Chrome and Edge
         </a>
       </div>
-      <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
-        Free. Firefox 142 or later. The button opens the extension page on
-        Firefox Add-ons. That page goes live when Mozilla finishes its review.
-        Until then, you can load the extension yourself (see below).
+      <p className="mb-6 text-xs text-muted-foreground">
+        Current version: {EXTENSION_VERSION}
       </p>
 
-      <div className="mt-8 grid gap-6 sm:grid-cols-2">
+      <div className="grid gap-6 sm:grid-cols-2">
         <figure className="mb-0">
           <img
             src="/extension/popup-matched.png"
@@ -135,6 +154,69 @@ export default function ExtensionPage() {
         </figure>
       </div>
 
+      <H2 icon={<Download className={SECTION_ICON} />}>
+        Option 1: install from Firefox Add-ons
+      </H2>
+      <P>
+        In review at Mozilla. When it is approved, install from{' '}
+        <a
+          href={FIREFOX_ADDON_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline"
+        >
+          addons.mozilla.org
+        </a>
+        .
+      </P>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        The add-ons page goes live when Mozilla finishes its review. Until then,
+        use option 2 or option 3 below.
+      </p>
+
+      <H2 icon={<MousePointerClick className={SECTION_ICON} />}>
+        Option 2: test it now in Firefox
+      </H2>
+      <P>
+        Firefox: download the{' '}
+        <a href={EXTENSION_XPI_PATH} download className="underline">
+          .xpi
+        </a>
+        , open <Code>about:debugging</Code>, <strong>This Firefox</strong>,{' '}
+        <strong>Load Temporary Add-on</strong>, and pick the file. Firefox
+        stable does not allow permanent installs of unlisted add-ons, so this
+        lasts until you close the browser.
+      </P>
+      <P>
+        Firefox 142 or later is needed. You can download the same file here:{' '}
+        <a href={EXTENSION_XPI_PATH} download className="underline">
+          {EXTENSION_XPI_PATH}
+        </a>
+        .
+      </P>
+
+      <H2 icon={<Puzzle className={SECTION_ICON} />}>
+        Option 3: run it in Chrome and Edge
+      </H2>
+      <P>
+        Download the{' '}
+        <a href={EXTENSION_ZIP_PATH} download className="underline">
+          .zip
+        </a>
+        , unzip it, open <Code>chrome://extensions</Code>, turn on{' '}
+        <strong>Developer mode</strong>, <strong>Load unpacked</strong>, pick
+        the folder.
+      </P>
+      <P>
+        Chrome and Edge 121 or later are needed. In Edge, open{' '}
+        <Code>edge://extensions</Code> instead. You can download the same file
+        here:{' '}
+        <a href={EXTENSION_ZIP_PATH} download className="underline">
+          {EXTENSION_ZIP_PATH}
+        </a>
+        .
+      </P>
+
       <H2 icon={<Puzzle className={SECTION_ICON} />}>What it does</H2>
       <P>
         Open an article on any news site and click the NeutralWire icon. The
@@ -142,65 +224,6 @@ export default function ExtensionPage() {
         shows the left, centre and right split. If NeutralWire has no story for
         that page yet, the popup opens a NeutralWire search for the page title.
       </P>
-
-      <H2 icon={<Download className={SECTION_ICON} />}>What it needs</H2>
-      <P>
-        Firefox 142 or later. Click <strong>Add to Firefox</strong> above, then
-        click <strong>Add to Firefox</strong> again on the Firefox Add-ons page.
-        The extension is free and needs no account.
-      </P>
-      <P>
-        Chrome and Edge are not in their stores yet. You can load the same
-        folder yourself in Chrome or Edge 121 or later; the steps are in the
-        repository (
-        <a
-          href={`${SOURCE_URL}#load-it-unpacked-for-testing`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline"
-        >
-          extension/README.md
-        </a>
-        ).
-      </P>
-
-      <H2 icon={<MousePointerClick className={SECTION_ICON} />}>
-        How to load it yourself
-      </H2>
-      <P>
-        You can run the extension from the repository before the Firefox
-        Add-ons page is public. It works the same way; Firefox removes it when
-        Firefox closes.
-      </P>
-      <ol className="mb-3 ml-4 list-decimal space-y-1.5 pl-1 text-sm leading-relaxed text-muted-foreground">
-        <li>
-          Download the repository:{' '}
-          <a
-            href={`${REPO_URL}/archive/refs/heads/main.zip`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline"
-          >
-            main.zip
-          </a>{' '}
-          (or clone it with git) and unpack it.
-        </li>
-        <li>
-          In Firefox, open{' '}
-          <code className="rounded bg-muted px-1 py-0.5 text-xs">
-            about:debugging#/runtime/this-firefox
-          </code>
-          .
-        </li>
-        <li>
-          Click <strong>Load Temporary Add-on…</strong>.
-        </li>
-        <li>
-          Select <code className="rounded bg-muted px-1 py-0.5 text-xs">extension/manifest.json</code>{' '}
-          in the folder you unpacked.
-        </li>
-        <li>Click the NeutralWire icon in the toolbar on any article.</li>
-      </ol>
 
       <H2 icon={<ShieldCheck className={SECTION_ICON} />}>Your privacy</H2>
       <P>
@@ -229,7 +252,9 @@ export default function ExtensionPage() {
         covered.
       </P>
 
-      <H2 icon={<GitBranch className={SECTION_ICON} />}>Free and open source</H2>
+      <H2 icon={<GitBranch className={SECTION_ICON} />}>
+        Free and open source
+      </H2>
       <P>
         The extension is a small folder of plain JavaScript in the NeutralWire
         repository, under the MIT licence. It runs the same way in Firefox,
