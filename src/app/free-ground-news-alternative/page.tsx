@@ -5,26 +5,30 @@ import {
   Check,
   X,
   Scale,
-  Unlock,
   Layers,
   Rss,
   GitBranch,
-  Search,
+  Puzzle,
+  Unlock,
 } from 'lucide-react'
 import { SITE_NAME } from '@/lib/site'
+import {
+  FAQ_ITEMS,
+  serializeFaqJsonLd,
+} from '@/lib/free-ground-news-faq'
 
 export const dynamic = 'force-static'
 export const revalidate = false
 
 export const metadata: Metadata = {
-  title: `A free alternative to Ground News? What ${SITE_NAME} is and does — ${SITE_NAME}`,
+  title: `Free Ground News alternative — ${SITE_NAME}`,
   description:
-    'Is NeutralWire a free Ground News alternative? Here is an honest answer: what NeutralWire is, what it does, what it does not do, and how it differs from Ground News. Free and open source, MIT licence.',
+    'NeutralWire is a free news comparison site. It groups the same story from left, centre and right outlets and shows each side’s lean counts. No account is needed to read it.',
   alternates: { canonical: '/free-ground-news-alternative' },
   openGraph: {
-    title: 'Is NeutralWire a free Ground News alternative?',
+    title: 'Free Ground News alternative — NeutralWire',
     description:
-      'An honest answer: what NeutralWire is, what it does, what it does not do, and how it differs from Ground News.',
+      'A free news comparison site that groups the same story from left, centre and right outlets and shows each side’s lean counts. No account needed to read.',
     type: 'article',
     url: '/free-ground-news-alternative',
     siteName: SITE_NAME,
@@ -32,9 +36,16 @@ export const metadata: Metadata = {
 }
 
 const REPO_URL = 'https://github.com/rninej/NeutralWire'
+const DOI_URL = 'https://doi.org/10.5281/zenodo.25737933'
 const SECTION_ICON = 'mt-1 h-5 w-5 shrink-0 text-foreground/70'
 
-function H2({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+function H2({
+  icon,
+  children,
+}: {
+  icon: React.ReactNode
+  children: React.ReactNode
+}) {
   return (
     <h2 className="mb-3 mt-10 flex items-center gap-2.5 text-lg font-bold">
       {icon}
@@ -44,16 +55,26 @@ function H2({ icon, children }: { icon: React.ReactNode; children: React.ReactNo
 }
 
 function P({ children }: { children: React.ReactNode }) {
-  return <p className="mb-3 text-sm leading-relaxed text-muted-foreground">{children}</p>
+  return (
+    <p className="mb-3 text-sm leading-relaxed text-muted-foreground">
+      {children}
+    </p>
+  )
 }
 
 function Bullet({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   return (
     <li className="flex gap-2.5 text-sm leading-relaxed text-muted-foreground">
       {ok ? (
-        <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+        <Check
+          className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+          aria-hidden
+        />
       ) : (
-        <X className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+        <X
+          className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+          aria-hidden
+        />
       )}
       <span>{children}</span>
     </li>
@@ -72,119 +93,147 @@ export default function GroundNewsAlternativePage() {
       </Link>
 
       <h1 className="mb-3 text-2xl font-bold tracking-tight">
-        Is NeutralWire a free Ground News alternative?
+        Free Ground News alternative
       </h1>
-      <p className="mb-3 text-sm leading-relaxed text-muted-foreground">
-        Short answer: NeutralWire does one job that Ground News also does — it
-        shows how left, centre and right outlets cover the same story — and it
-        does that job for free, with open source code. It is not a copy of
-        Ground News and it does not have every feature Ground News has. This
-        page explains what NeutralWire is and what it does, so you can decide
-        if it fits what you need.
+      <p
+        data-direct-answer
+        className="mb-3 text-sm leading-relaxed text-muted-foreground"
+      >
+        NeutralWire is a free news comparison site that groups the same story
+        from left, centre and right outlets and shows how each side covers it.
+        It costs nothing, and you do not need an account to read it.
+      </p>
+      <p className="mb-6 text-xs leading-relaxed text-muted-foreground">
+        NeutralWire is an independent, open source project. It is not connected
+        to Ground News and does not speak for it.
       </p>
 
-      <H2 icon={<Scale className={SECTION_ICON} />}>What Ground News is</H2>
+      <H2 icon={<Scale className={SECTION_ICON} />}>What NeutralWire does today</H2>
       <P>
-        Ground News is a separate commercial news service. It compares how
-        outlets across the political spectrum cover a story, and it also offers
-        its own extra features, plans and apps. Its features, prices and terms
-        can change, so check{' '}
-        <a
-          href="https://ground.news"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline"
+        One page shows one story across the political spectrum. You can read
+        the headlines side by side, check the outlet counts, and open the
+        original articles.
+      </P>
+      <ul className="mb-3 space-y-2">
+        <Bullet ok>
+          <strong className="font-semibold text-foreground">Story pages</strong>{' '}
+          group the same story from left, centre and right outlets. Each page
+          shows the per-outlet lean counts for left, centre and right, plus a
+          link to every original article.
+        </Bullet>
+        <Bullet ok>
+          <strong className="font-semibold text-foreground">
+            1,000 story pages
+          </strong>{' '}
+          are built at deploy time from a snapshot of up to 2,000 recent
+          stories. Each page is static and loads fast.
+        </Bullet>
+        <Bullet ok>
+          An <strong className="font-semibold text-foreground">embeddable widget</strong>{' '}
+          shows a story’s left, centre and right split on your own site. Copy
+          the iframe snippet from the{' '}
+          <Link href="/embed" className="underline">
+            embed page
+          </Link>
+          .
+        </Bullet>
+        <Bullet ok>
+          An <strong className="font-semibold text-foreground">RSS feed</strong>{' '}
+          is at{' '}
+          <a href="/feed.xml" className="underline">
+            /feed.xml
+          </a>
+          . A JSON feed is at{' '}
+          <a href="/feed.json" className="underline">
+            /feed.json
+          </a>
+          .
+        </Bullet>
+        <Bullet ok>
+          <strong className="font-semibold text-foreground">Open data</strong>{' '}
+          is published under CC BY 4.0 with a DOI:{' '}
+          <a
+            href={DOI_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            10.5281/zenodo.25737933
+          </a>
+          . Download the snapshot from the{' '}
+          <Link href="/data" className="underline">
+            data page
+          </Link>
+          .
+        </Bullet>
+        <Bullet ok>
+          A <strong className="font-semibold text-foreground">browser extension</strong>{' '}
+          for Firefox, Chrome and Edge is in the repository. The Firefox add-on
+          is still in Mozilla review; until it is approved, you can load the
+          extension files by hand. See the{' '}
+          <Link href="/extension" className="underline">
+            extension page
+          </Link>
+          .
+        </Bullet>
+        <Bullet ok>
+          <strong className="font-semibold text-foreground">No tracking or ads on story pages.</strong>{' '}
+          There are no ads, no ad tracking and no account wall. A cookieless
+          page counter counts page views without cookies or IP addresses.
+        </Bullet>
+      </ul>
+
+      <H2 icon={<X className={SECTION_ICON} />}>What NeutralWire does not do yet</H2>
+      <ul className="mb-3 space-y-2">
+        <Bullet ok={false}>
+          There is no mobile app yet. NeutralWire has no iOS or Android app;
+          you can read the site in a mobile browser.
+        </Bullet>
+        <Bullet ok={false}>
+          There is no personalised feed yet. Everyone sees the same story list
+          for each category and country.
+        </Bullet>
+        <Bullet ok={false}>
+          Notifications are not turned on by default. Push notifications stay
+          off unless you choose to turn them on.
+        </Bullet>
+      </ul>
+      <P>
+        NeutralWire does not write the news and does not host full articles.
+        Every headline links straight to the publisher. The left, centre and
+        right labels describe an outlet’s general stance, not the facts of a
+        single story.
+      </P>
+
+      <section
+        id="faq"
+        data-faq-block
+        aria-labelledby="faq-heading"
+        className="mt-10"
+      >
+        <h2
+          id="faq-heading"
+          className="mb-4 flex items-center gap-2.5 text-lg font-bold"
         >
-          ground.news
-        </a>{' '}
-        for what it offers today. NeutralWire is not connected to Ground News
-        and does not speak for it.
-      </P>
+          <Layers className={SECTION_ICON} />
+          Frequently asked questions
+        </h2>
+        <div className="space-y-4">
+          {FAQ_ITEMS.map((item) => (
+            <div key={item.question} data-faq-item>
+              <h3 className="text-sm font-bold">{item.question}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                {item.answer}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
 
-      <H2 icon={<Layers className={SECTION_ICON} />}>What NeutralWire does</H2>
+      <H2 icon={<Unlock className={SECTION_ICON} />}>Open source</H2>
       <P>
-        NeutralWire puts the same story from left, centre and right outlets on
-        one page. Every story shows the outlets that covered it, how the
-        coverage splits across the spectrum, and a link to every original
-        article. It is free, has no ads and has nothing for sale.
-      </P>
-      <ul className="mb-3 space-y-2">
-        <Bullet ok>
-          Groups articles about the same event into one story, so you do not
-          have to match headlines by hand.
-        </Bullet>
-        <Bullet ok>
-          Labels each outlet left, centre or right from one public list in the
-          repository. Labels describe the outlet, not the facts of a story.
-        </Bullet>
-        <Bullet ok>
-          Shows each side&apos;s headlines side by side, with links straight to
-          the publisher.
-        </Bullet>
-        <Bullet ok>
-          Adds a short neutral summary of what the outlets agree on.
-        </Bullet>
-        <Bullet ok>
-          Lets you browse by category, search, auto-detect your country, pick a
-          theme, and share any story with a ready-made image.
-        </Bullet>
-        <Bullet ok>
-          Runs as a website and an installable web app. No account is needed for
-          the news.
-        </Bullet>
-        <Bullet ok>
-          Is free and open source under the MIT licence. You can read the code,
-          change it and run your own copy.
-        </Bullet>
-      </ul>
-
-      <H2 icon={<X className={SECTION_ICON} />}>What NeutralWire does not do</H2>
-      <ul className="mb-3 space-y-2">
-        <Bullet ok={false}>
-          It does not have every feature Ground News offers. If you need a
-          specific Ground News feature, check Ground News directly.
-        </Bullet>
-        <Bullet ok={false}>
-          It does not write or report the news, and it does not host full
-          articles. Headlines and links belong to their publishers.
-        </Bullet>
-        <Bullet ok={false}>
-          It does not rate the truth of a single article. The lean label is
-          about the outlet&apos;s general stance, never about whether one story
-          is right.
-        </Bullet>
-        <Bullet ok={false}>
-          It has no paid plans, no ads and no sponsorship in the feed.
-        </Bullet>
-      </ul>
-
-      <H2 icon={<Unlock className={SECTION_ICON} />}>Why it is free</H2>
-      <P>
-        NeutralWire is a small open source project. The code is under the MIT
-        licence, so anyone can inspect it, fix it or run their own copy. There
-        is no paywall and no feature held back for paying users. The{' '}
-        <Link href="/about" className="underline">
-          How NeutralWire works
-        </Link>{' '}
-        page explains the sources, story grouping and labels in more detail.
-      </P>
-
-      <H2 icon={<Rss className={SECTION_ICON} />}>Where the news comes from</H2>
-      <P>
-        Headlines and article snippets come from public sources: GDELT, public
-        RSS feeds and news APIs. Stories update through the day. You can also
-        follow the site with its RSS feed at{' '}
-        <a href="/feed.xml" className="underline">
-          /feed.xml
-        </a>
-        .
-      </P>
-
-      <H2 icon={<Search className={SECTION_ICON} />}>How to compare a story yourself</H2>
-      <P>
-        Open any story, read the left, centre and right columns, then open the
-        original articles from at least two sides. Our guide shows the steps
-        with live examples from today&apos;s stories.
+        The NeutralWire code is public on GitHub under the MIT licence. Read
+        it, check the outlet list, or open an issue.
       </P>
       <div className="mt-6 flex flex-wrap gap-3 text-sm">
         <Link
@@ -194,28 +243,54 @@ export default function GroundNewsAlternativePage() {
           Open today&apos;s stories
         </Link>
         <Link
-          href="/compare-left-centre-right-news"
+          href="/alternatives"
           className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
         >
-          How to compare left, centre and right coverage
+          Compare news alternatives
         </Link>
-      </div>
-
-      <H2 icon={<GitBranch className={SECTION_ICON} />}>Open source</H2>
-      <P>
-        Read the code, check the outlet label list or open an issue on GitHub.
-        A wrong label or a broken feed is always useful to report.
-      </P>
-      <div className="mt-6 flex flex-wrap gap-3 text-sm">
         <a
           href={REPO_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
+          className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
         >
+          <GitBranch className="h-4 w-4" aria-hidden />
           Read the code on GitHub
         </a>
       </div>
+
+      <H2 icon={<Rss className={SECTION_ICON} />}>Follow NeutralWire</H2>
+      <P>
+        Use the{' '}
+        <a href="/feed.xml" className="underline">
+          RSS feed
+        </a>{' '}
+        or the{' '}
+        <a href="/feed.json" className="underline">
+          JSON feed
+        </a>
+        . For the full comparison with other tools, read{' '}
+        <Link href="/alternatives" className="underline">
+          the alternatives page
+        </Link>
+        .
+      </P>
+
+      <H2 icon={<Puzzle className={SECTION_ICON} />}>Try it on any story</H2>
+      <P>
+        Open{' '}
+        <Link href="/" className="underline">
+          today’s stories
+        </Link>{' '}
+        and pick any story. You will see the outlet count, the split across
+        left, centre and right, and the headlines from each side.
+      </P>
+
+      <script
+        type="application/ld+json"
+        data-faq-jsonld=""
+        dangerouslySetInnerHTML={{ __html: serializeFaqJsonLd() }}
+      />
     </div>
   )
 }

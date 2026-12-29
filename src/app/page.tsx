@@ -74,6 +74,12 @@ export default async function HomePage() {
             <Link href="/outlets" className="hover:underline">
               Outlets
             </Link>
+            <Link
+              href="/free-ground-news-alternative"
+              className="hover:underline"
+            >
+              Free Ground News alternative
+            </Link>
             <StarOnGitHub />
           </div>
         </footer>
