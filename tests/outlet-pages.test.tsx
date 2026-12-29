@@ -105,11 +105,14 @@ describe('/outlet/[slug] page', () => {
     expect(html).not.toContain('http://localhost')
   })
 
-  test('generateMetadata builds title and description from name and label', async () => {
+  test('generateMetadata builds title and description for the bias search intent', async () => {
     const meta = await generateMetadata({ params: Promise.resolve({ slug: 'the-guardian' }) })
-    expect(String(meta.title)).toContain('The Guardian')
-    expect(String(meta.title)).toContain('Left')
+    expect(String(meta.title)).toBe(
+      'Is The Guardian left, centre or right? Coverage data — NeutralWire',
+    )
     expect(String(meta.description)).toContain('The Guardian is labelled Left')
+    expect(String(meta.description)).toContain('Country: UK')
+    expect(String(meta.description)).toMatch(/We counted \d+ stories for The Guardian\./)
     expect(meta.alternates?.canonical).toBe('/outlet/the-guardian')
   })
 

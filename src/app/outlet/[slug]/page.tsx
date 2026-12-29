@@ -7,10 +7,12 @@ import { readStaticJson, readStoryIndex } from '@/lib/static-data'
 import { STORY_PAGE_LIMIT, selectNewestStoryPages } from '@/lib/story-pages'
 import { SITE_NAME } from '@/lib/site'
 import {
+  buildOutletFaq,
   buildOutletPageData,
   buildOutletStoryList,
-  getOutletBySlug,
   normalizeOutlets,
+  OUTLET_EVIDENCE_PARTNER_THRESHOLD,
+  OUTLET_LEANING_LABELS,
   RECENT_OUTLET_STORIES,
   type OutletPageData,
 } from '@/lib/outlet-pages'
@@ -18,6 +20,8 @@ import { buildOutletSlugs } from '@/lib/outlet-slugs'
 import type { OpenDataSource } from '@/lib/open-data-schema'
 import type { ComparePair } from '@/lib/compare-pages'
 import { readCompareData } from '@/lib/compare-data'
+import { readReportsData } from '@/lib/reports-data'
+import { utcDateKey } from '@/lib/reports-core.mjs'
 
 export const dynamic = 'force-static'
 export const dynamicParams = false
@@ -68,17 +72,20 @@ interface OutletProps {
 
 export async function generateMetadata({ params }: OutletProps): Promise<Metadata> {
   const { slug } = await params
-  const { outlets } = readOutletsAndStories()
-  const outlet = getOutletBySlug(outlets, slug)
-  if (!outlet) return {}
-  const title = `${outlet.name} news: ${outlet.label} bias label and recent stories — ${SITE_NAME}`
-  const description = `${outlet.name} is labelled ${outlet.label} by NeutralWire. Read the most recent ${outlet.name} stories and compare left, centre and right coverage of each story.`
+  const { outlets, stories } = readOutletsAndStories()
+  const data = buildOutletPageData(outlets, stories, slug)
+  if (!data) return {}
+  const count = data.storyCount ?? 0
+  const title = `Is ${data.name} left, centre or right? Coverage data — ${SITE_NAME}`
+  const description = `${data.name} is labelled ${data.label} in NeutralWire data. Country: ${
+    data.country || 'not listed'
+  }. We counted ${count} ${count === 1 ? 'story' : 'stories'} for ${data.name}. See the coverage evidence and how the label is decided.`
   return {
     title,
     description,
     alternates: { canonical: `/outlet/${slug}` },
     openGraph: {
-      title: `${outlet.name} — ${outlet.label} bias label and recent stories`,
+      title: `Is ${data.name} left, centre or right?`,
       description,
       type: 'article',
       url: `/outlet/${slug}`,
@@ -102,11 +109,34 @@ function formatDate(ms: number | null): string {
 export function OutletPageView({
   data,
   comparePairs = [],
+  reportDate = null,
 }: {
   data: OutletPageData
   comparePairs?: ComparePair[]
+  reportDate?: string | null
 }) {
   const meta = SECTION_META[data.leaning]
+  const evidence = data.evidence
+  const topPairs = comparePairs.slice(0, 5)
+  const faq = buildOutletFaq(data)
+  const faqJsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faq.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+    })),
+  }).replace(/</g, '\\u003c')
+  const reportHref = reportDate ? `/reports/${reportDate}` : '/reports'
+  const reportLabel = reportDate
+    ? `Daily report for ${new Date(`${reportDate}T00:00:00Z`).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      })}`
+    : 'Daily coverage reports'
   const countLine =
     data.storyCount === null
       ? `${data.name} is labelled ${data.label} by NeutralWire. Its story count is not in this snapshot.`
@@ -178,35 +208,130 @@ export function OutletPageView({
         </ul>
       )}
 
-      {comparePairs.length > 0 && (
-        <section data-outlet-compares className="mt-8">
-          <h2 className="mb-2 text-lg font-bold">
-            Compare {data.name} with another outlet
-          </h2>
-          <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
-            These pages show stories that both outlets covered in the last
-            snapshot, with their headlines side by side.
+      <section
+        data-outlet-evidence
+        data-evidence-stories={evidence.storyCount}
+        data-evidence-ten-partners={evidence.tenPlusPartners}
+        aria-labelledby="outlet-evidence-heading"
+        className="mt-8 rounded-2xl border border-border bg-card/40 p-5"
+      >
+        <h2 id="outlet-evidence-heading" className="mb-1 text-lg font-bold">
+          The evidence
+        </h2>
+        <p className="mb-4 text-sm leading-relaxed text-muted-foreground">
+          We counted{' '}
+          <strong className="font-semibold text-foreground" data-evidence-story-count>
+            {evidence.storyCount}
+          </strong>{' '}
+          {evidence.storyCount === 1 ? 'story' : 'stories'} for {data.name} in
+          the newest {data.snapshotStoryCount || 0} stories in our snapshot.
+        </p>
+
+        <h3 className="mb-1 text-sm font-bold">
+          Share of its stories with partners in each lean
+        </h3>
+        <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
+          Partners are the other outlets in the same story group. A story can
+          have partners in more than one lean.
+        </p>
+        <div className="space-y-3">
+          {(['left', 'center', 'right'] as const).map((lean) => {
+            const row = evidence.partnerLeans[lean]
+            return (
+              <div
+                key={lean}
+                data-evidence-lean={lean}
+                data-evidence-lean-stories={row.storyCount}
+                data-evidence-lean-percent={row.sharePercent}
+              >
+                <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                  <span className="font-semibold">{OUTLET_LEANING_LABELS[lean]}</span>
+                  <span className="text-xs text-muted-foreground">
+                    <strong className="font-semibold text-foreground">
+                      {row.sharePercent}%
+                    </strong>{' '}
+                    of its stories ({row.storyCount} of {evidence.storyCount})
+                  </span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className={`h-full rounded-full ${
+                      lean === 'left'
+                        ? 'bg-blue-500'
+                        : lean === 'center'
+                          ? 'bg-zinc-500'
+                          : 'bg-red-500'
+                    }`}
+                    style={{ width: `${row.sharePercent}%` }}
+                  />
+                </div>
+              </div>
+            )
+          })}
+        </div>
+
+        <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+          <strong className="font-semibold text-foreground" data-evidence-ten-partner-count>
+            {evidence.tenPlusPartners}
+          </strong>{' '}
+          {evidence.tenPlusPartners === 1 ? 'outlet' : 'outlets'} shared at
+          least {OUTLET_EVIDENCE_PARTNER_THRESHOLD} stories with {data.name}.
+        </p>
+      </section>
+
+      <section data-outlet-compares className="mt-8">
+        <h2 className="mb-2 text-lg font-bold">
+          Compare {data.name} with another outlet
+        </h2>
+        <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
+          These pages show stories that both outlets covered in the last
+          snapshot, with their headlines side by side.
+        </p>
+        {topPairs.length === 0 ? (
+          <p className="rounded-xl border border-border bg-muted/20 p-4 text-sm text-muted-foreground">
+            No compare pages for {data.name} in this snapshot yet.{' '}
+            <Link href="/compare" className="underline">
+              All comparisons
+            </Link>
           </p>
+        ) : (
           <ul className="divide-y divide-border rounded-xl border border-border">
-            {comparePairs.map((pair) => {
-              const other = pair.a.id === data.id ? pair.b : pair.a
-              return (
-                <li key={pair.key} data-compare-link={pair.key} className="px-4 py-3">
-                  <Link
-                    href={`/compare/${pair.key}`}
-                    className="text-sm font-semibold hover:underline"
-                  >
-                    {pair.a.name} vs {pair.b.name} coverage
-                  </Link>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {pair.sharedCount} shared {pair.sharedCount === 1 ? 'story' : 'stories'}
-                  </div>
-                </li>
-              )
-            })}
+            {topPairs.map((pair) => (
+              <li key={pair.key} data-compare-link={pair.key} className="px-4 py-3">
+                <Link
+                  href={`/compare/${pair.key}`}
+                  className="text-sm font-semibold hover:underline"
+                >
+                  {pair.a.name} vs {pair.b.name} coverage
+                </Link>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  {pair.sharedCount} shared {pair.sharedCount === 1 ? 'story' : 'stories'}
+                </div>
+              </li>
+            ))}
           </ul>
-        </section>
-      )}
+        )}
+      </section>
+
+      <section
+        data-outlet-faq
+        aria-labelledby="outlet-faq-heading"
+        className="mt-8"
+      >
+        <h2 id="outlet-faq-heading" className="mb-3 text-lg font-bold">
+          Frequently asked questions
+        </h2>
+        <div className="space-y-4">
+          {faq.map((item) => (
+            <div key={item.question} data-outlet-faq-item className="rounded-xl border border-border p-4">
+              <h3 className="text-sm font-bold">{item.question}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                {item.answer}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <div className="mt-8 flex flex-wrap gap-3 text-sm">
         <Link
@@ -214,6 +339,13 @@ export function OutletPageView({
           className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
         >
           All outlets
+        </Link>
+        <Link
+          href={reportHref}
+          data-outlet-report-link
+          className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
+        >
+          {reportLabel}
         </Link>
         <Link
           href="/"
@@ -239,6 +371,11 @@ export function OutletPageView({
           Read how NeutralWire works
         </Link>
       </div>
+
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: faqJsonLd }}
+      />
     </div>
   )
 }
@@ -249,7 +386,14 @@ export default async function OutletPage({ params }: OutletProps) {
   const data = buildOutletPageData(outlets, stories, slug)
   if (!data) notFound()
   const comparePairs = readCompareData().pairsByOutletId.get(data.id) ?? []
-  return <OutletPageView data={data} comparePairs={comparePairs} />
+  let reportDate: string | null = null
+  if (data.evidence.latestSeen) {
+    const key = utcDateKey(data.evidence.latestSeen)
+    if (readReportsData().days.some((day) => day.date === key)) reportDate = key
+  }
+  return (
+    <OutletPageView data={data} comparePairs={comparePairs} reportDate={reportDate} />
+  )
 }
 
 // Re-export for tests that want to build the same data from sample inputs.

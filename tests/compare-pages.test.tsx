@@ -376,14 +376,16 @@ if (fs.existsSync(BUILT_COMPARE)) {
       expect(sample).toContain('href="/story/')
       expect(sample).toContain(`${samplePair!.a.name} vs ${samplePair!.b.name} coverage`)
 
-      for (const slug of [samplePair!.a.slug, samplePair!.b.slug]) {
+      for (const outlet of [samplePair!.a, samplePair!.b]) {
         const outletHtml = fs.readFileSync(
-          path.join(OUT, 'outlet', slug, 'index.html'),
+          path.join(OUT, 'outlet', outlet.slug, 'index.html'),
           'utf8',
         )
-        expect(outletHtml).toMatch(
-          new RegExp(`href="/compare/${samplePair!.key}/?"`),
-        )
+        const topPairs = (dataset.pairsByOutletId.get(outlet.id) ?? []).slice(0, 5)
+        expect(topPairs.length).toBeGreaterThan(0)
+        for (const pair of topPairs) {
+          expect(outletHtml).toMatch(new RegExp(`href="/compare/${pair.key}/?"`))
+        }
       }
 
       const chartHtml = fs.readFileSync(
