@@ -123,7 +123,7 @@ describe('buildSitemapEntries', () => {
     const urls = entries.map((e) => e.url)
     expect(urls).toContain('https://neutralwire.org')
     expect(urls).toContain('https://neutralwire.org/privacy')
-    expect(urls).toContain('https://neutralwire.org/stats')
+    expect(urls).not.toContain('https://neutralwire.org/stats')
     expect(urls).not.toContain('https://neutralwire.org/extension')
     expect(urls).toContain('https://neutralwire.org/data')
     expect(urls).toContain('https://neutralwire.org/free-ground-news-alternative')
@@ -138,7 +138,7 @@ describe('buildSitemapEntries', () => {
   })
 
   test('caps the number of story URLs', () => {
-    const stories = Array.from({ length: 300 }, (_, i) => ({ id: `id${i}` }))
+    const stories = Array.from({ length: SITEMAP_STORY_LIMIT + 50 }, (_, i) => ({ id: `id${i}` }))
     const entries = buildSitemapEntries('https://neutralwire.org', {
       categories: [],
       stories,

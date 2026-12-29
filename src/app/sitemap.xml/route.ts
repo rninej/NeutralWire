@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
-import { readStaticJson, readStaticManifest } from '@/lib/static-data'
-import type { TopicArticle } from '@/lib/news-aggregator'
+import { readStaticJson, readStoryIndex } from '@/lib/static-data'
 import { NEWS_SOURCES } from '@/lib/news-sources'
 import { buildOutletSlugs } from '@/lib/outlet-slugs'
 import {
@@ -8,14 +7,14 @@ import {
   buildSitemapEntries,
   type SitemapStory,
 } from '@/lib/sitemap-entries'
+import { selectNewestStoryPages } from '@/lib/story-pages'
 
 /**
- * Sitemap: static pages + category pages + recent story URLs.
+ * Sitemap: static pages + category pages + every built story page.
  *
- * Story URLs come from the live newsCache rooms (priority rooms first,
- * deduped, capped at SITEMAP_STORY_LIMIT) and the XML is cached at the
- * CDN for 1 hour, so crawler traffic costs one cheap regeneration per
- * hour per region. Firebase errors fall back to the static entries.
+ * Story URLs come from the same newest-first story list the static build
+ * pre-renders, capped at SITEMAP_STORY_LIMIT, with a real lastmod from
+ * latestSeen. Built once at build time — no request-time Firebase reads.
  *
  * URL: https://neutralwire.org/sitemap.xml
  */
@@ -41,8 +40,6 @@ const CATEGORIES = [
   'blindspots',
 ] as const
 
-const PRIORITY_ROOMS = ['top', 'relevant', 'world', 'politics', 'relevant__INT']
-
 function xmlEscape(s: string): string {
   return s
     .replace(/&/g, '&amp;')
@@ -64,42 +61,15 @@ function outletSlugs(): { slug: string }[] {
   return [...buildOutletSlugs(raw).values()].map((slug) => ({ slug }))
 }
 
-function orderRooms(keys: string[]): string[] {
-  const priority = PRIORITY_ROOMS.filter((p) => keys.includes(p))
-  const plain = keys.filter((k) => !PRIORITY_ROOMS.includes(k) && !k.includes('__'))
-  const country = keys.filter((k) => !PRIORITY_ROOMS.includes(k) && k.includes('__'))
-  return [...priority, ...plain, ...country]
-}
-
-async function recentStories(): Promise<SitemapStory[]> {
-  const seen = new Set<string>()
-  const stories: SitemapStory[] = []
-  try {
-    const keys = readStaticManifest().roomKeys || []
-    const rooms = orderRooms(keys.length > 0 ? keys : PRIORITY_ROOMS)
-    for (const room of rooms) {
-      if (stories.length >= SITEMAP_STORY_LIMIT) break
-      const payload = readStaticJson<{ updatedAt?: number; topics?: TopicArticle[] }>(`news/${room}.json`)
-      const topics = payload?.topics
-      if (!Array.isArray(topics)) continue
-      for (const t of topics) {
-        if (stories.length >= SITEMAP_STORY_LIMIT) break
-        if (!t?.topicId || !t?.title || seen.has(t.topicId)) continue
-        seen.add(t.topicId)
-        stories.push({
-          id: t.topicId,
-          lastmod: t.latestSeen || t.firstSeen || undefined,
-        })
-      }
-    }
-  } catch {
-    // Firebase hiccup → static entries only
-  }
-  return stories
+function storyEntries(): SitemapStory[] {
+  return selectNewestStoryPages(readStoryIndex(), SITEMAP_STORY_LIMIT).map((story) => ({
+    id: story.id,
+    lastmod: story.latestSeen || undefined,
+  }))
 }
 
 export async function GET() {
-  const stories = await recentStories()
+  const stories = storyEntries()
   const outlets = outletSlugs()
   const entries = buildSitemapEntries(SITE_URL, {
     categories: CATEGORIES,

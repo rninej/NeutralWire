@@ -3,7 +3,9 @@
  * Kept free of Firebase/Next imports so it can be unit-tested with bun test.
  */
 
-export const SITEMAP_STORY_LIMIT = 100
+import { STORY_PAGE_LIMIT } from './story-pages'
+
+export const SITEMAP_STORY_LIMIT = STORY_PAGE_LIMIT
 
 export interface SitemapStory {
   id: string
@@ -54,11 +56,6 @@ export function buildSitemapEntries(
     url: `${base}/privacy`,
     changeFrequency: 'yearly',
     priority: 0.3,
-  })
-  entries.push({
-    url: `${base}/stats`,
-    changeFrequency: 'daily',
-    priority: 0.4,
   })
   entries.push({
     url: `${base}/data`,
