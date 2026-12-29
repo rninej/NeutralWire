@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process'
 const ROOT = process.cwd()
 const ORIGIN = 'https://neutralwire.org'
 const DATA = path.join(ROOT, 'public', 'data')
-const maxUrls = 1000
+const maxUrls = 10000
 
 function arg(name) {
   const i = process.argv.indexOf(name)
@@ -71,12 +71,27 @@ if (fs.existsSync(storiesDir)) {
   }
 }
 
+// Compare pages are static output from the same snapshot. Add the compare
+// index and every built pair page so a new or changed pair is pinged after
+// each refresh. The ping step runs after build:pages, so out/ exists here.
+const compareDir = path.join(ROOT, 'out', 'compare')
+if (fs.existsSync(path.join(compareDir, 'index.html'))) {
+  urls.add(`${ORIGIN}/compare`)
+}
+if (fs.existsSync(compareDir)) {
+  for (const entry of fs.readdirSync(compareDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    if (!fs.existsSync(path.join(compareDir, entry.name, 'index.html'))) continue
+    urls.add(`${ORIGIN}/compare/${encodeURIComponent(entry.name)}`)
+  }
+}
+
 const list = [...urls].slice(0, maxUrls)
 if (list.length === 0) {
-  console.log('[indexnow] no changed story URLs')
+  console.log('[indexnow] no changed story or compare URLs')
   process.exit(0)
 }
-console.log(`[indexnow] pinging ${list.length} changed story URL(s)`)
+console.log(`[indexnow] pinging ${list.length} changed story/compare URL(s)`)
 const result = spawnSync('node', ['scripts/indexnow-ping.mjs', '--urls', list.join(',')], {
   cwd: ROOT,
   stdio: 'inherit',

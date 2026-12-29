@@ -34,6 +34,8 @@ export interface CompareOutlet {
 export interface CompareStoryOutletInput {
   id?: unknown
   name?: unknown
+  sourceId?: unknown
+  sourceName?: unknown
   headline?: unknown
   title?: unknown
   url?: unknown
@@ -300,4 +302,43 @@ export function buildComparePages(
     pageByKey,
     pairsByOutletId,
   }
+}
+
+/**
+ * Find up to `limit` compare pages whose two outlets both appear in a story
+ * group. Uses the dataset's chosen pairs (already sorted by shared count),
+ * so the result only contains pairs that exist in the snapshot. Returns an
+ * empty list when the story has fewer than two matching outlets or no pair.
+ */
+export function findComparePairsForStory(
+  dataset: CompareDataset,
+  storyOutlets: unknown,
+  limit = 3,
+): ComparePair[] {
+  const max = Math.max(0, Math.floor(limit))
+  if (max === 0 || !Array.isArray(storyOutlets)) return []
+
+  const ids = new Set<string>()
+  const names = new Set<string>()
+  for (const raw of storyOutlets) {
+    if (!raw || typeof raw !== 'object') continue
+    const item = raw as CompareStoryOutletInput
+    const id = str(item.sourceId ?? item.id).toLowerCase()
+    const name = normalizeKey(str(item.sourceName ?? item.name))
+    // Prefer the outlet id when it exists. Only fall back to the name for
+    // articles without an id, so duplicate outlet names stay separate.
+    if (id) ids.add(id)
+    else if (name) names.add(name)
+  }
+  if (ids.size === 0 && names.size === 0) return []
+
+  const matches = (outlet: CompareOutlet) =>
+    ids.has(outlet.id.toLowerCase()) || names.has(normalizeKey(outlet.name))
+
+  const out: ComparePair[] = []
+  for (const pair of dataset.pairs) {
+    if (out.length >= max) break
+    if (matches(pair.a) && matches(pair.b)) out.push(pair)
+  }
+  return out
 }

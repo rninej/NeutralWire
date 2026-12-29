@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { readStaticFlags } from '@/lib/static-data'
 import { LatestStoryLinks } from '@/components/latest-story-links'
+import { CompareStrip } from '@/components/compare-strip'
+import { readCompareData } from '@/lib/compare-data'
 import { FeedErrorBoundary } from '@/components/feed-error-boundary'
 import { FeedFailureNotice } from '@/components/feed-failure-notice'
 import { VideoWatchProvider, VideoPreviewProvider } from '@/lib/video-watch'
@@ -91,6 +93,7 @@ export default async function HomeShell() {
         </FeedErrorBoundary>
         <FeedFailureNotice />
         <LatestStoryLinks />
+        <CompareStrip pairs={readCompareData().pairs} />
       </VideoPreviewProvider>
     </VideoWatchProvider>
   )

@@ -5,8 +5,9 @@ import { notFound } from 'next/navigation'
 import type { FeedArticle } from '@/lib/news-aggregator'
 import { isUsefulSummary, isEditionRoundupText } from '@/lib/story-quality'
 import { dedupeTopic } from '@/lib/topic-dedupe'
-import { readStoryPage, readStoryPageIds, readStoryRelated } from '@/lib/story-page-data'
+import { readStoryCompares, readStoryPage, readStoryPageIds, readStoryRelated } from '@/lib/story-page-data'
 import { STORY_PAGE_LIMIT } from '@/lib/story-pages'
+import { StoryCompareLinks } from '@/components/story-compare-links'
 import { getRating } from '@/lib/source-ratings'
 import { StaticBiasBar } from '@/components/bias-bar-static'
 import { StorySummaryStatic } from '@/components/story-summary-static'
@@ -231,6 +232,7 @@ export default async function StoryPage({ params }: StoryProps) {
     shareUrl,
   )
   const relatedStories = readStoryRelated(id)
+  const storyComparePairs = readStoryCompares(id)
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -480,6 +482,9 @@ export default async function StoryPage({ params }: StoryProps) {
           </div>
         </section>
 
+        {/* ── Compare pages for pairs present in this story group. ── */}
+        <StoryCompareLinks pairs={storyComparePairs} />
+
         {/* ── THE Neutral Summary — the exact card the app renders. The
             summary is generated DURING the render when missing (see
             getStoryData), so the raw HTML normally ships the complete
@@ -575,6 +580,8 @@ export default async function StoryPage({ params }: StoryProps) {
             <a href="/" className="font-medium hover:underline">Today&apos;s top stories</a>
             <a href="/privacy" className="hover:underline">Privacy policy</a>
             <a href="/data" className="hover:underline">Open data</a>
+            <a href="/compare" className="hover:underline">Compare</a>
+            <a href="/media-bias-chart" className="hover:underline">Media bias chart</a>
             <StarOnGitHub />
           </nav>
         </div>

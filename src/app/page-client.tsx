@@ -2656,6 +2656,18 @@ export default function Home({
               actionable to say. */}
 
           <div className="ml-auto flex items-center gap-1.5">
+            <nav
+              aria-label="Site"
+              data-site-nav
+              className="mr-1 hidden items-center gap-3 text-xs font-semibold text-muted-foreground md:flex"
+            >
+              <a href="/compare" className="hover:text-foreground hover:underline">
+                Compare
+              </a>
+              <a href="/media-bias-chart" className="hover:text-foreground hover:underline">
+                Media bias chart
+              </a>
+            </nav>
             {/* SEARCH — ALWAYS VISIBLE (owner request Nov 2026: mobile users
                 didn't know where search lived — it only appeared in tiny
                 section-header buttons and the desktop nav row). The top-right
@@ -3288,6 +3300,12 @@ export default function Home({
           <Link href="/extension" className="hover:underline">
             Extension
           </Link>
+          <a href="/compare" className="hover:underline">
+            Compare
+          </a>
+          <a href="/media-bias-chart" className="hover:underline">
+            Media bias chart
+          </a>
         </div>
       </motion.footer>
 
