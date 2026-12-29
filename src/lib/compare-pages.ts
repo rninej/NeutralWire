@@ -14,6 +14,11 @@ import type { OutletLeaning } from './outlets-directory'
 export const COMPARE_PAIR_THRESHOLD = 10
 export const COMPARE_PAIR_CAP = 200
 export const COMPARE_STORY_LIMIT = 10
+/**
+ * Compare pages stay based on the newest 1,000 stories so existing compare
+ * URLs and pair counts do not change when older story pages are added.
+ */
+export const COMPARE_SNAPSHOT_STORY_LIMIT = 1000
 
 export const COMPARE_LEANING_LABELS: Record<OutletLeaning, string> = {
   left: 'Left',

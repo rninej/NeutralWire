@@ -1,10 +1,13 @@
 /**
  * story-pages.ts — pure selection helpers for static story pages.
- * Build-time only; keeps the page cap and newest-first ordering testable.
+ * Build-time only; keeps newest-first ordering testable.
  */
 
-/** Number of newest story pages pre-rendered at build and listed in the sitemap. */
-export const STORY_PAGE_LIMIT = 1000
+/**
+ * Upper bound for pre-rendered story pages. This is intentionally far above
+ * the snapshot size: every story in the current snapshot gets a page.
+ */
+export const STORY_PAGE_LIMIT = 100_000
 
 /** Home page keeps the newest 20 story links; the full list is at /all-stories. */
 export const HOME_LATEST_STORY_LINKS = 20

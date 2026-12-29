@@ -239,9 +239,16 @@ describe('home top stories and search index', () => {
   })
 })
 
-if (fs.existsSync(ALL_STORIES) && fs.existsSync(HOME)) {
+const SNAPSHOT_FILE = path.join(process.cwd(), 'public', 'data', 'manifest.json')
+
+if (fs.existsSync(ALL_STORIES) && fs.existsSync(HOME) && fs.existsSync(SNAPSHOT_FILE)) {
   describe('built lighter home and all-stories pages', () => {
     const home = fs.readFileSync(HOME, 'utf8')
+    const snapshotIds = (
+      JSON.parse(fs.readFileSync(SNAPSHOT_FILE, 'utf8')) as { storyIds?: unknown }
+    ).storyIds as string[]
+    const totalStories = snapshotIds.length
+    const totalPages = allStoriesPageCount(totalStories, ALL_STORIES_PER_PAGE)
 
     test('home HTML is under 150 KB and keeps only the top 20 with outlet split', () => {
       expect(Buffer.byteLength(home)).toBeLessThan(150 * 1024)
@@ -256,7 +263,7 @@ if (fs.existsSync(ALL_STORIES) && fs.existsSync(HOME)) {
         /Left \d+ · Centre \d+ · Right \d+/,
       )
       expect(home).toMatch(/href="\/all-stories\/?"/)
-      for (const page of [2, 3, 4, 5]) {
+      for (let page = 2; page <= totalPages; page++) {
         expect(home).toMatch(new RegExp(`href="/all-stories/${page}/?"`))
       }
       expect(home).toContain('data-top-stories-search')
@@ -264,10 +271,10 @@ if (fs.existsSync(ALL_STORIES) && fs.existsSync(HOME)) {
       expect(home).not.toMatch(/<link[^>]+href="\/top-stories\.json/)
     })
 
-    test('all five all-stories pages build and every story link exists in the export', () => {
+    test('all all-stories pages build and every snapshot story has a link and page', () => {
       const perPage = ALL_STORIES_PER_PAGE
       const allSlugs = new Set<string>()
-      for (let page = 1; page <= 5; page++) {
+      for (let page = 1; page <= totalPages; page++) {
         const file =
           page === 1
             ? ALL_STORIES
@@ -280,24 +287,35 @@ if (fs.existsSync(ALL_STORIES) && fs.existsSync(HOME)) {
         const slugs = [
           ...html.matchAll(/href="\/story\/([^"/]+)\/?"/g),
         ].map((m) => m[1])
-        expect(slugs.length).toBe(perPage)
+        const expectedCount = Math.min(perPage, Math.max(0, totalStories - (page - 1) * perPage))
+        expect(slugs.length).toBe(expectedCount)
         for (const slug of slugs) {
           allSlugs.add(slug)
           expect(fs.existsSync(path.join(OUT, 'story', slug, 'index.html'))).toBe(true)
         }
+        if (page < totalPages) {
+          expect(html).toMatch(
+            new RegExp(`rel="next"[^>]*href="\/all-stories(?:/${page + 1})?/?"`),
+          )
+        }
+        if (page > 1) {
+          const previous = page === 2 ? '/all-stories' : `/all-stories/${page - 1}`
+          expect(html).toMatch(
+            new RegExp(`rel="prev"[^>]*href="${previous}/?"`),
+          )
+        }
       }
-      expect(allSlugs.size).toBe(1000)
+      expect(allSlugs.size).toBe(totalStories)
+      expect(new Set(snapshotIds)).toEqual(allSlugs)
 
-      const page1 = fs.readFileSync(ALL_STORIES, 'utf8')
-      expect(page1).toMatch(/rel="next"[^>]*href="\/all-stories\/2\/?"/)
-      for (let page = 2; page <= 5; page++) {
-        const html = fs.readFileSync(
-          path.join(OUT, 'all-stories', String(page), 'index.html'),
+      // The last page is linked from the page before it.
+      if (totalPages > 1) {
+        const beforeLast = fs.readFileSync(
+          path.join(OUT, 'all-stories', String(totalPages - 1), 'index.html'),
           'utf8',
         )
-        const previous = page === 2 ? '/all-stories' : `/all-stories/${page - 1}`
-        expect(html).toMatch(
-          new RegExp(`rel="prev"[^>]*href="${previous}/?"`),
+        expect(beforeLast).toMatch(
+          new RegExp(`rel="next"[^>]*href="\\/all-stories\\/${totalPages}\\/?"`),
         )
       }
     })
@@ -333,11 +351,14 @@ if (fs.existsSync(ALL_STORIES) && fs.existsSync(HOME)) {
     test('sitemap lists all all-stories pages and the service worker cache is bumped', () => {
       const sitemap = fs.readFileSync(path.join(OUT, 'sitemap.xml'), 'utf8')
       expect(sitemap).toContain('<loc>https://neutralwire.org/all-stories</loc>')
-      for (const page of [2, 3, 4, 5]) {
+      for (let page = 2; page <= totalPages; page++) {
         expect(sitemap).toContain(
           `<loc>https://neutralwire.org/all-stories/${page}</loc>`,
         )
       }
+      const storyLocs = [...sitemap.matchAll(/<loc>https:\/\/neutralwire\.org\/story\/([^<]+)<\/loc>/g)]
+      expect(storyLocs.length).toBe(totalStories)
+      expect(new Set(storyLocs.map((m) => m[1]))).toEqual(new Set(snapshotIds))
       for (const file of [path.join(process.cwd(), 'public', 'sw.js'), path.join(OUT, 'sw.js')]) {
         const sw = fs.readFileSync(file, 'utf8')
         expect(sw).toContain("neutralwire-shell-v33")

@@ -71,8 +71,8 @@ import {
  * - `isBasedOn` links every outlet article — provenance / E-E-A-T signal.
  */
 
-// Fully static story pages (Dec 26, 2026 zero-function design): the newest
-// 1000 stories by latestSeen are pre-rendered at build from
+// Fully static story pages (Dec 26, 2026 zero-function design): every story
+// in the snapshot, newest first, is pre-rendered at build from
 // public/data/stories/<id>.json. Unknown ids are a plain static 404. No
 // request-time function runs.
 export const dynamic = 'force-static'
@@ -80,8 +80,8 @@ export const dynamicParams = false
 export const revalidate = false
 
 export function generateStaticParams() {
-  // story-pages.json holds the newest 1000 story pages plus any older
-  // top stories linked from the last 30 daily reports.
+  // story-pages.json holds every story page in the snapshot, newest first,
+  // plus any older top stories linked from the last 30 daily reports.
   const ids = readStoryPageIds()
   return ids.map((id) => ({ id }))
 }

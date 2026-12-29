@@ -9,9 +9,10 @@
 import { NEWS_SOURCES } from './news-sources'
 import type { OpenDataSource } from './open-data-schema'
 import { readStaticJson, readStaticStory, readStoryIndex } from './static-data'
-import { selectNewestStoryPages, STORY_PAGE_LIMIT } from './story-pages'
+import { selectNewestStoryPages } from './story-pages'
 import {
   buildComparePages,
+  COMPARE_SNAPSHOT_STORY_LIMIT,
   type CompareDataset,
   type CompareStoryInput,
 } from './compare-pages'
@@ -40,7 +41,9 @@ export function readCompareData(): CompareDataset {
           country: source.country,
         }))
 
-  const built = selectNewestStoryPages(readStoryIndex(), STORY_PAGE_LIMIT)
+  // Keep the compare page set based on the newest 1,000 stories so existing
+  // compare URLs stay stable while every older story also gets a page.
+  const built = selectNewestStoryPages(readStoryIndex(), COMPARE_SNAPSHOT_STORY_LIMIT)
   const stories: CompareStoryInput[] = []
 
   for (const entry of built) {

@@ -6,6 +6,10 @@
 import { STORY_PAGE_LIMIT } from './story-pages'
 import { ALL_STORIES_PER_PAGE, allStoriesPageCount } from './all-stories'
 
+/** Maximum URLs in one sitemap file (the sitemap protocol limit). */
+export const SITEMAP_MAX_URLS = 50_000
+
+/** Story URL budget; matches the story page selection ceiling. */
 export const SITEMAP_STORY_LIMIT = STORY_PAGE_LIMIT
 
 export interface SitemapStory {

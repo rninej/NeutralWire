@@ -10,6 +10,8 @@
 export const COMPARE_PAIR_THRESHOLD = 10
 export const COMPARE_PAIR_CAP = 200
 export const STORY_COMPARE_PAIR_LIMIT = 3
+// Keep in sync with COMPARE_SNAPSHOT_STORY_LIMIT in src/lib/compare-pages.ts.
+export const COMPARE_SNAPSHOT_STORY_LIMIT = 1000
 
 const VALID_RATINGS = new Set(['left', 'center', 'right'])
 
@@ -57,8 +59,12 @@ function buildOutletSlugs(outlets) {
 /**
  * Build a compact map: story id -> up to 3 compare pairs whose two outlets
  * both covered that story. Only chosen pairs (threshold, cap) are included.
+ *
+ * Pair counts come from `compareIds` (the newest 1,000 stories by default),
+ * matching the compare pages. The map is emitted for every id in `storyIds`,
+ * so older story pages can still show valid compare links.
  */
-export function buildStoryCompares(openData, storyIds) {
+export function buildStoryCompares(openData, storyIds, compareIds = storyIds) {
   const rawOutlets = Array.isArray(openData?.outlets) ? openData.outlets : []
   const seenIds = new Set()
   const normalized = []
@@ -89,6 +95,9 @@ export function buildStoryCompares(openData, storyIds) {
   const allowedIds = new Set(
     (Array.isArray(storyIds) ? storyIds : []).filter((id) => typeof id === 'string' && id),
   )
+  const countIds = new Set(
+    (Array.isArray(compareIds) ? compareIds : []).filter((id) => typeof id === 'string' && id),
+  )
   const storyById = new Map()
   for (const story of Array.isArray(openData?.stories) ? openData.stories : []) {
     if (!story || typeof story !== 'object') continue
@@ -96,11 +105,7 @@ export function buildStoryCompares(openData, storyIds) {
     if (id && allowedIds.has(id)) storyById.set(id, story)
   }
 
-  const pairMap = new Map()
-  const storiesByPair = new Map()
-  for (const storyId of allowedIds) {
-    const story = storyById.get(storyId)
-    if (!story) continue
+  const matchedOutlets = (story) => {
     const matched = new Map()
     for (const raw of Array.isArray(story.outlets) ? story.outlets : []) {
       if (!raw || typeof raw !== 'object') continue
@@ -110,7 +115,14 @@ export function buildStoryCompares(openData, storyIds) {
         (id ? outletById.get(id) : undefined) || (name ? outletByName.get(name) : undefined)
       if (outlet && !matched.has(outlet.id)) matched.set(outlet.id, outlet)
     }
-    const covered = [...matched.values()]
+    return [...matched.values()]
+  }
+
+  const pairMap = new Map()
+  for (const storyId of countIds) {
+    const story = storyById.get(storyId)
+    if (!story) continue
+    const covered = matchedOutlets(story)
     if (covered.length < 2) continue
     for (let i = 0; i < covered.length; i++) {
       for (let j = i + 1; j < covered.length; j++) {
@@ -123,10 +135,8 @@ export function buildStoryCompares(openData, storyIds) {
         if (!pair) {
           pair = { key, a, b, sharedCount: 0 }
           pairMap.set(key, pair)
-          storiesByPair.set(key, [])
         }
         pair.sharedCount += 1
-        storiesByPair.get(key).push(storyId)
       }
     }
   }
@@ -142,10 +152,16 @@ export function buildStoryCompares(openData, storyIds) {
     .slice(0, COMPARE_PAIR_CAP)
 
   const stories = {}
-  for (const pair of chosen) {
-    for (const storyId of storiesByPair.get(pair.key) || []) {
-      const list = stories[storyId] || (stories[storyId] = [])
-      if (list.length >= STORY_COMPARE_PAIR_LIMIT) continue
+  for (const storyId of allowedIds) {
+    const story = storyById.get(storyId)
+    if (!story) continue
+    const covered = matchedOutlets(story)
+    if (covered.length < 2) continue
+    const coveredIds = new Set(covered.map((outlet) => outlet.id))
+    const list = []
+    for (const pair of chosen) {
+      if (list.length >= STORY_COMPARE_PAIR_LIMIT) break
+      if (!coveredIds.has(pair.a.id) || !coveredIds.has(pair.b.id)) continue
       list.push({
         key: pair.key,
         a: { name: pair.a.name },
@@ -153,6 +169,7 @@ export function buildStoryCompares(openData, storyIds) {
         sharedCount: pair.sharedCount,
       })
     }
+    if (list.length > 0) stories[storyId] = list
   }
 
   return { stories }
