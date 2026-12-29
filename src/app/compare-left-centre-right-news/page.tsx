@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/no-prefetch-link'
 import { ArrowLeft, ListChecks, Scale, Search, ExternalLink, GitBranch, BookOpen } from 'lucide-react'
 import { readStaticJson } from '@/lib/static-data'
 import { pickExampleStories, type LandingTopic } from '@/lib/landing-examples'
