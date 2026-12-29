@@ -61,11 +61,6 @@ export function buildSitemapEntries(
     priority: 0.4,
   })
   entries.push({
-    url: `${base}/extension`,
-    changeFrequency: 'monthly',
-    priority: 0.5,
-  })
-  entries.push({
     url: `${base}/data`,
     lastModified: now,
     changeFrequency: 'weekly',
