@@ -17,7 +17,12 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { stripNextRuntime, isStaticContentPage } from './static-page-transform.mjs'
-import { collectSnapshotStoryIds, verifyHomeExportAssets, verifyStoryExportAssets } from './home-assets.mjs'
+import {
+  collectSnapshotStoryIds,
+  verifyHomeCategoryRooms,
+  verifyHomeExportAssets,
+  verifyStoryExportAssets,
+} from './home-assets.mjs'
 import { verifyExtensionExportAssets } from './extension-assets.mjs'
 import { validateRssXml, validateOpmlCatalog } from '../src/lib/feeds-core.mjs'
 import { auditPageHtml } from '../src/lib/a11y-audit.mjs'
@@ -210,6 +215,12 @@ function postprocess() {
 
   const homeAssets = verifyHomeExportAssets(OUT)
   console.log(`[pages-build] verified ${homeAssets.checked} home JSON assets`)
+  const categoryRooms = verifyHomeCategoryRooms(OUT)
+  console.log(
+    `[pages-build] verified home category rooms: ${Object.entries(categoryRooms.counts)
+      .map(([cat, count]) => `${cat}=${count}`)
+      .join(', ')}`,
+  )
   const storyAssets = verifyStoryExportAssets(OUT)
   console.log(`[pages-build] verified ${storyAssets.checked} story snapshot files`)
 

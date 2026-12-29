@@ -1,5 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import {
+  HOME_CATEGORY_ROOM_SLUGS,
+  CATEGORY_ROOM_SLUGS,
+  BLINDSPOT_ROOM_SLUG,
+  buildBlindspotsRoom,
+  snapshotCategoryCounts,
+} from '../src/lib/category-rooms-core.mjs'
 
 /** Category rooms the home page can fetch from /data/news/<category>.json. */
 export const HOME_CATEGORY_ROOMS = [
@@ -203,4 +210,77 @@ export function verifyHomeExportAssets(outDir) {
   }
   const storyAssets = verifyStoryExportAssets(outDir)
   return { checked: HOME_REQUIRED_JSON_PATHS.length, storiesChecked: storyAssets.checked }
+}
+
+/**
+ * Fail the build when a home tab room is empty even though the snapshot has
+ * stories for that category, or when a mismatch/derived room is wrong.
+ */
+export function verifyHomeCategoryRooms(outDir) {
+  const directData = path.join(outDir, 'data')
+  const dataDir =
+    fs.existsSync(directData) && fs.statSync(directData).isDirectory() ? directData : outDir
+  const newsDir = path.join(dataDir, 'news')
+  const rooms = {}
+  for (const key of HOME_CATEGORY_ROOM_SLUGS) {
+    const file = path.join(newsDir, `${key}.json`)
+    if (!fs.existsSync(file)) continue
+    try {
+      rooms[key] = JSON.parse(fs.readFileSync(file, 'utf8'))
+    } catch {
+      // verifyHomeExportAssets reports malformed JSON.
+    }
+  }
+
+  const storiesDir = path.join(dataDir, 'stories')
+  const rawStories = []
+  if (fs.existsSync(storiesDir)) {
+    for (const name of fs.readdirSync(storiesDir)) {
+      if (!name.endsWith('.json')) continue
+      try {
+        const raw = JSON.parse(fs.readFileSync(path.join(storiesDir, name), 'utf8'))
+        if (raw && typeof raw === 'object') rawStories.push(raw)
+      } catch {
+        // verifyStoryExportAssets reports malformed story JSON.
+      }
+    }
+  }
+  const counts = snapshotCategoryCounts(rawStories)
+  const roomCounts = {}
+  for (const cat of HOME_CATEGORY_ROOM_SLUGS) {
+    const room = rooms[cat]
+    const topicCount = Array.isArray(room?.topics) ? room.topics.length : 0
+    roomCounts[cat] = topicCount
+    if (cat === BLINDSPOT_ROOM_SLUG) continue
+    if (counts[cat] > 0 && topicCount === 0) {
+      throw new Error(
+        `Home category "${cat}" has 0 stories but the snapshot has ${counts[cat]} stories in that category`,
+      )
+    }
+    const label = typeof room?.category === 'string' ? room.category.trim().toLowerCase() : ''
+    if (label && label !== cat) {
+      throw new Error(
+        `Home category "${cat}" has room label "${room.category}" (wrong category data)`,
+      )
+    }
+  }
+
+  const expectedBlindspots = buildBlindspotsRoom(rooms)
+  if (expectedBlindspots.topics.length > 0 && roomCounts[BLINDSPOT_ROOM_SLUG] === 0) {
+    throw new Error(
+      `Home category "blindspots" has 0 stories but the category rooms have ${expectedBlindspots.topics.length} blindspot stories`,
+    )
+  }
+  if (roomCounts[BLINDSPOT_ROOM_SLUG] > 0 && expectedBlindspots.topics.length === 0) {
+    throw new Error('Home category "blindspots" is missing derived blindspot sections')
+  }
+
+  return {
+    checked: HOME_CATEGORY_ROOM_SLUGS.length,
+    counts: roomCounts,
+    snapshotCounts: Object.fromEntries(
+      CATEGORY_ROOM_SLUGS.map((cat) => [cat, counts[cat] || 0]),
+    ),
+    blindspots: expectedBlindspots.topics.length,
+  }
 }
