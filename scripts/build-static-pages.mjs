@@ -219,6 +219,20 @@ function postprocess() {
     .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(compareDir, entry.name, 'index.html')))
   console.log(`[pages-build] verified ${comparePages.length} compare pages`)
 
+  const reportsDir = path.join(OUT, 'reports')
+  if (!fs.existsSync(path.join(reportsDir, 'index.html'))) {
+    throw new Error('out/reports/index.html is missing from the static export')
+  }
+  const reportPages = fs
+    .readdirSync(reportsDir, { withFileTypes: true })
+    .filter(
+      (entry) =>
+        entry.isDirectory() &&
+        /^\d{4}-\d{2}-\d{2}$/.test(entry.name) &&
+        fs.existsSync(path.join(reportsDir, entry.name, 'index.html')),
+    )
+  console.log(`[pages-build] verified ${reportPages.length} report day pages`)
+
   const finalFiles = walkFiles(OUT)
   const totalBytes = finalFiles.reduce((sum, f) => sum + f.size, 0)
   const mib = (totalBytes / (1024 * 1024)).toFixed(1)

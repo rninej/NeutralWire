@@ -3300,6 +3300,9 @@ export default function Home({
           <Link href="/extension" className="hover:underline">
             Extension
           </Link>
+          <Link href="/reports" className="hover:underline">
+            Daily reports
+          </Link>
           <a href="/compare" className="hover:underline">
             Compare
           </a>

@@ -34,6 +34,7 @@ export function buildSitemapEntries(
     stories: readonly SitemapStory[]
     outlets?: readonly { slug?: string }[]
     comparePairs?: readonly (string | { pair?: unknown; key?: unknown })[]
+    reportDates?: readonly string[]
     now?: Date
     maxStories?: number
   },
@@ -115,6 +116,26 @@ export function buildSitemapEntries(
     entries.push({
       url: `${base}/compare/${encodeURIComponent(key)}`,
       lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.6,
+    })
+  }
+  entries.push({
+    url: `${base}/reports`,
+    lastModified: now,
+    changeFrequency: 'daily',
+    priority: 0.7,
+  })
+  const seenReportDates = new Set<string>()
+  for (const raw of opts.reportDates ?? []) {
+    const date = typeof raw === 'string' ? raw.trim() : ''
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || seenReportDates.has(date)) continue
+    const parsed = new Date(`${date}T00:00:00Z`)
+    if (Number.isNaN(parsed.getTime())) continue
+    seenReportDates.add(date)
+    entries.push({
+      url: `${base}/reports/${date}`,
+      lastModified: parsed,
       changeFrequency: 'weekly',
       priority: 0.6,
     })

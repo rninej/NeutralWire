@@ -221,6 +221,12 @@ export default function OutletsPage() {
             Open today&apos;s stories
           </Link>
           <Link
+            href="/reports"
+            className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
+          >
+            Daily reports
+          </Link>
+          <Link
             href="/data"
             className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
           >
