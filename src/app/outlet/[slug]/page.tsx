@@ -3,7 +3,8 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, Calendar, ExternalLink, Scale } from 'lucide-react'
 import { NEWS_SOURCES } from '@/lib/news-sources'
-import { readStaticJson } from '@/lib/static-data'
+import { readStaticJson, readStoryIndex } from '@/lib/static-data'
+import { STORY_PAGE_LIMIT, selectNewestStoryPages } from '@/lib/story-pages'
 import { SITE_NAME } from '@/lib/site'
 import {
   buildOutletPageData,
@@ -39,7 +40,17 @@ function readOutletsAndStories(): { outlets: unknown; stories: unknown } {
           rating: source.leaning,
           country: source.country,
         }))
-  const stories = Array.isArray(openData?.stories) ? openData.stories : undefined
+  const allStories = Array.isArray(openData?.stories) ? openData.stories : undefined
+  const builtIds = new Set(
+    selectNewestStoryPages(readStoryIndex(), STORY_PAGE_LIMIT).map((story) => story.id),
+  )
+  const stories =
+    allStories && builtIds.size > 0
+      ? allStories.filter((story) => {
+          const id = (story as { id?: unknown } | null)?.id
+          return typeof id === 'string' && builtIds.has(id)
+        })
+      : allStories
   return { outlets, stories }
 }
 
