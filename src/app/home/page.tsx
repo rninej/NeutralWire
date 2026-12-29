@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { readStaticFlags } from '@/lib/static-data'
 import { LatestStoryLinks } from '@/components/latest-story-links'
+import { FeedErrorBoundary } from '@/components/feed-error-boundary'
+import { FeedFailureNotice } from '@/components/feed-failure-notice'
 import { VideoWatchProvider, VideoPreviewProvider } from '@/lib/video-watch'
 import PageClient from '../page-client'
 
@@ -77,14 +79,17 @@ export default async function HomeShell() {
   return (
     <VideoWatchProvider enabled={flags.videoWatch}>
       <VideoPreviewProvider enabled={flags.videoPreview}>
-        <PageClient
-          initialSubtopicNav={flags.initialSubtopicNav}
-          popupSystem={flags.popupSystem}
-          meshRelay={flags.meshRelay}
-          userCron={flags.userCron}
-          notifRaiseFix={flags.notifRaiseFix}
-          smartPersonalization={flags.smartPersonalization}
-        />
+        <FeedErrorBoundary>
+          <PageClient
+            initialSubtopicNav={flags.initialSubtopicNav}
+            popupSystem={flags.popupSystem}
+            meshRelay={flags.meshRelay}
+            userCron={flags.userCron}
+            notifRaiseFix={flags.notifRaiseFix}
+            smartPersonalization={flags.smartPersonalization}
+          />
+        </FeedErrorBoundary>
+        <FeedFailureNotice />
         <LatestStoryLinks />
       </VideoPreviewProvider>
     </VideoWatchProvider>

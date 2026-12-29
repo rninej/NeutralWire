@@ -1,0 +1,109 @@
+import fs from 'node:fs'
+import path from 'node:path'
+
+/** Category rooms the home page can fetch from /data/news/<category>.json. */
+export const HOME_CATEGORY_ROOMS = [
+  'top', 'world', 'politics', 'business', 'technology', 'science', 'health', 'sports', 'blindspots',
+]
+
+/** Country rooms the home page can fetch for relevant/mycountry. */
+export const HOME_COUNTRY_CODES = [
+  'GB', 'US', 'IN', 'AU', 'CA', 'DE', 'FR', 'ES', 'IT', 'NL', 'IE', 'NZ', 'SG', 'AE', 'SA',
+  'TR', 'PL', 'UA', 'BR', 'MX', 'AR', 'CO', 'CL', 'NG', 'ZA', 'KE', 'GH', 'EG', 'PK', 'BD', 'PH', 'ID', 'JP', 'KR', 'CN', 'RU',
+]
+
+export const HOME_REQUIRED_JSON_PATHS = [
+  '/top-stories.json',
+  ...HOME_CATEGORY_ROOMS.map((cat) => `/data/news/${cat}.json`),
+  ...HOME_COUNTRY_CODES.flatMap((cc) => [
+    `/data/news/relevant__${cc}.json`,
+    `/data/news/mycountry__${cc}.json`,
+  ]),
+]
+
+export function emptyNewsRoom(category, country, now = Date.now()) {
+  return {
+    category,
+    country: country || '',
+    countryName: country || '',
+    topics: [],
+    cached: true,
+    fresh: true,
+    refreshing: false,
+    sourceCount: 0,
+    articleCount: 0,
+    fetchedAt: new Date(now).toISOString(),
+    updatedAt: now,
+  }
+}
+
+/**
+ * Guarantee that every room the home page can request exists, even when the
+ * upstream cache is missing a room (for example technology and sports).
+ * Missing relevant__CC rooms fall back to the global GB relevant room so the
+ * main feed still shows stories; missing mycountry__CC rooms stay empty.
+ */
+export function ensureHomeRooms(rooms, now = Date.now()) {
+  const out = { ...(rooms || {}) }
+
+  for (const cat of HOME_CATEGORY_ROOMS) {
+    const room = out[cat]
+    if (!room || !Array.isArray(room.topics)) out[cat] = emptyNewsRoom(cat, '', now)
+  }
+
+  const gbRelevant = out['relevant__GB']
+  const relevantFallback =
+    gbRelevant && Array.isArray(gbRelevant.topics) && gbRelevant.topics.length > 0
+      ? gbRelevant
+      : out.top && Array.isArray(out.top.topics) && out.top.topics.length > 0
+        ? out.top
+        : null
+
+  for (const cc of HOME_COUNTRY_CODES) {
+    for (const cat of ['relevant', 'mycountry']) {
+      const key = `${cat}__${cc}`
+      if (out[key] && Array.isArray(out[key].topics)) continue
+      if (cat === 'relevant' && relevantFallback) {
+        out[key] = {
+          ...emptyNewsRoom('relevant', cc, now),
+          countryName: relevantFallback.countryName || cc,
+          topics: relevantFallback.topics,
+          sourceCount: relevantFallback.sourceCount ?? relevantFallback.topics.length,
+          articleCount: relevantFallback.topics.length,
+          fetchedAt: relevantFallback.fetchedAt || new Date(now).toISOString(),
+          updatedAt: relevantFallback.updatedAt || now,
+        }
+      } else {
+        out[key] = emptyNewsRoom(cat, cc, now)
+      }
+    }
+  }
+
+  return out
+}
+
+/** Fail the build when any JSON file the home page fetches is missing or invalid. */
+export function verifyHomeExportAssets(outDir) {
+  const missing = []
+  const invalid = []
+  for (const url of HOME_REQUIRED_JSON_PATHS) {
+    const file = path.join(outDir, url.replace(/^\/+/, ''))
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+      missing.push(url)
+      continue
+    }
+    try {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
+      if (!parsed || typeof parsed !== 'object') invalid.push(url)
+    } catch {
+      invalid.push(url)
+    }
+  }
+  if (missing.length > 0 || invalid.length > 0) {
+    const details = []
+    if (missing.length > 0) details.push(`missing: ${missing.join(', ')}`)
+    if (invalid.length > 0) details.push(`invalid JSON: ${invalid.join(', ')}`)
+    throw new Error(`Home page JSON assets are not in the static export (${details.join('; ')})`)
+  }
+  return { checked: HOME_REQUIRED_JSON_PATHS.length }
+}

@@ -4,6 +4,8 @@ import { readStaticFlags } from '@/lib/static-data'
 import { VideoWatchProvider, VideoPreviewProvider } from '@/lib/video-watch'
 import { StarOnGitHub } from '@/components/star-on-github'
 import { LatestStoryLinks } from '@/components/latest-story-links'
+import { FeedErrorBoundary } from '@/components/feed-error-boundary'
+import { FeedFailureNotice } from '@/components/feed-failure-notice'
 import PageClient from './page-client'
 
 /**
@@ -56,14 +58,17 @@ export default async function HomePage() {
   return (
     <VideoWatchProvider enabled={flags.videoWatch}>
       <VideoPreviewProvider enabled={flags.videoPreview}>
-        <PageClient
-          initialSubtopicNav={flags.initialSubtopicNav}
-          popupSystem={flags.popupSystem}
-          meshRelay={flags.meshRelay}
-          userCron={flags.userCron}
-          notifRaiseFix={flags.notifRaiseFix}
-          smartPersonalization={flags.smartPersonalization}
-        />
+        <FeedErrorBoundary>
+          <PageClient
+            initialSubtopicNav={flags.initialSubtopicNav}
+            popupSystem={flags.popupSystem}
+            meshRelay={flags.meshRelay}
+            userCron={flags.userCron}
+            notifRaiseFix={flags.notifRaiseFix}
+            smartPersonalization={flags.smartPersonalization}
+          />
+        </FeedErrorBoundary>
+        <FeedFailureNotice />
         <LatestStoryLinks />
         {/* Quiet second row of the site footer: open data and GitHub star. */}
         <footer className="-mt-2 bg-muted/30 pb-4">
