@@ -13,7 +13,7 @@ import {
   buildStoryCompares,
   COMPARE_SNAPSHOT_STORY_LIMIT,
 } from '../src/lib/compare-story-core.mjs'
-import { buildDailyReports } from '../src/lib/reports-core.mjs'
+import { buildDailyReports, buildWeeklyReports } from '../src/lib/reports-core.mjs'
 import { buildDateArchive } from '../src/lib/date-archive-core.mjs'
 import { buildOutletStoriesIndex } from '../src/lib/outlet-stories-core.mjs'
 import { buildFeedCatalog } from '../src/lib/feeds-core.mjs'
@@ -89,6 +89,23 @@ function main() {
     JSON.stringify({ updatedAt: new Date().toISOString(), days: reports.days }),
   )
   console.log(`[open-data] wrote ${reports.days.length} daily report day pages to public/data/reports.json`)
+
+  // ISO-week reports for the same 30-day window. The week pages carry the
+  // summary maths; the full week story list feeds /feed/week/<key>.xml.
+  const weekly = buildWeeklyReports(openData)
+  const weeklyFile = path.join(DATA_DIR, 'weekly.json')
+  fs.writeFileSync(
+    weeklyFile,
+    JSON.stringify({
+      updatedAt: new Date().toISOString(),
+      weeks: weekly.weeks.map(({ stories: _stories, ...week }) => week),
+    }),
+  )
+  console.log(
+    `[open-data] wrote ${weekly.weeks.length} weekly report pages to public/data/weekly.json (${(
+      fs.statSync(weeklyFile).size / 1024
+    ).toFixed(0)} KB)`,
+  )
 
   const reportStoryIds = []
   for (const day of reports.days) {
@@ -179,6 +196,7 @@ function main() {
   const feeds = buildFeedCatalog(openData, {
     outletStories,
     dateArchive,
+    weeklyReports: weekly,
     compareIds: storyIds.slice(0, COMPARE_SNAPSHOT_STORY_LIMIT),
     updatedAt: new Date().toISOString(),
   })
@@ -205,7 +223,7 @@ function main() {
     JSON.stringify({ ...feeds, countries: hubs.countryFeeds }),
   )
   console.log(
-    `[open-data] wrote ${feeds.outlets.length} outlet feeds, ${hubs.countryFeeds.length} country feeds, ${feeds.pairs.length} compare pair feeds and ${feeds.dates.length} date feeds to public/data/feeds.json (${(
+    `[open-data] wrote ${feeds.outlets.length} outlet feeds, ${hubs.countryFeeds.length} country feeds, ${feeds.pairs.length} compare pair feeds, ${feeds.dates.length} date feeds and ${feeds.weeks.length} weekly feeds to public/data/feeds.json (${(
       fs.statSync(feedsFile).size / 1024
     ).toFixed(0)} KB)`,
   )

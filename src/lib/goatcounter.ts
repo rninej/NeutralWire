@@ -71,3 +71,11 @@ export function utcDay(date: Date = new Date()): string {
 export function utcMonthStart(date: Date = new Date()): string {
   return `${date.toISOString().slice(0, 7)}-01`
 }
+
+/** First UTC day of a period of `days` days that ends on date, e.g. last 7 days. */
+export function utcDaysAgoStart(date: Date = new Date(), days: number = 7): string {
+  const count = Number.isFinite(days) && days > 0 ? Math.floor(days) : 7
+  const start = new Date(date.getTime())
+  start.setUTCDate(start.getUTCDate() - (count - 1))
+  return utcDay(start)
+}

@@ -1,6 +1,9 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from 'bun:test'
+import fs from 'node:fs'
+import path from 'node:path'
 import { isSameOriginVisit, labelForMonth, monthKey, readCount } from '../src/lib/stats-format'
+import { utcDaysAgoStart } from '../src/lib/goatcounter'
 
 describe('monthKey', () => {
   test('formats a UTC date as YYYY-MM', () => {
@@ -140,5 +143,23 @@ describe('isSameOriginVisit', () => {
     ).toBe(false)
 
     expect(isSameOriginVisit({})).toBe(false)
+  })
+})
+
+
+describe('last 7 days visit window', () => {
+  test('starts six days before today in UTC so the range has seven days', () => {
+    expect(utcDaysAgoStart(new Date('2026-12-29T23:30:00Z'), 7)).toBe('2026-12-23')
+    expect(utcDaysAgoStart(new Date('2027-01-02T00:00:00Z'), 7)).toBe('2026-12-27')
+  })
+
+  test('/stats counter fetches the last 7 days and shows the card', () => {
+    const source = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'components', 'stats-counter.tsx'),
+      'utf8',
+    )
+    expect(source).toContain('utcDaysAgoStart(now, 7)')
+    expect(source).toContain('Last 7 days')
+    expect(source).toContain('visits in the last 7 days (UTC)')
   })
 })

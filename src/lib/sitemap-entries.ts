@@ -40,6 +40,7 @@ export function buildSitemapEntries(
     comparePairs?: readonly (string | { pair?: unknown; key?: unknown })[]
     compareEmbedPairs?: readonly (string | { pair?: unknown; key?: unknown })[]
     reportDates?: readonly string[]
+    weekKeys?: readonly (string | { key?: unknown })[]
     dateDates?: readonly string[]
     countrySlugs?: readonly (string | { slug?: unknown })[]
     topicSlugs?: readonly (string | { slug?: unknown })[]
@@ -221,6 +222,35 @@ export function buildSitemapEntries(
       lastModified: parsed,
       changeFrequency: 'weekly',
       priority: 0.6,
+    })
+  }
+  entries.push({
+    url: `${base}/week`,
+    lastModified: now,
+    changeFrequency: 'weekly',
+    priority: 0.7,
+  })
+  const seenWeekKeys = new Set<string>()
+  for (const raw of opts.weekKeys ?? []) {
+    const key =
+      typeof raw === 'string'
+        ? raw.trim()
+        : raw && typeof raw === 'object'
+          ? (typeof raw.key === 'string' ? raw.key.trim() : '')
+          : ''
+    if (!/^\d{4}-W\d{2}$/.test(key) || seenWeekKeys.has(key)) continue
+    seenWeekKeys.add(key)
+    entries.push({
+      url: `${base}/week/${key}`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.6,
+    })
+    entries.push({
+      url: `${base}/feed/week/${key}.xml`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.4,
     })
   }
   entries.push({

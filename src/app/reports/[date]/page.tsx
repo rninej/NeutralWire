@@ -11,6 +11,7 @@ import {
 } from '@/lib/reports-data'
 import { SITE_NAME } from '@/lib/site'
 import { splitPercentages } from '@/lib/lean-split.mjs'
+import { formatIsoWeekRange, isoWeekKey } from '@/lib/reports-core.mjs'
 
 export const dynamic = 'force-static'
 export const dynamicParams = false
@@ -103,6 +104,8 @@ export function DailyReportView({ day }: { day: ReportDay }) {
   const outletWord = day.outletCount === 1 ? 'outlet' : 'outlets'
   const previousLabel = day.previousDate ? formatReportDateKey(day.previousDate) : ''
   const nextLabel = day.nextDate ? formatReportDateKey(day.nextDate) : ''
+  const weekKey = isoWeekKey(day.date)
+  const weekRange = formatIsoWeekRange(weekKey)
 
   return (
     <div
@@ -118,6 +121,16 @@ export function DailyReportView({ day }: { day: ReportDay }) {
 
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         <time dateTime={day.date}>{day.humanDate}</time>
+      </p>
+      <p className="mb-3 text-xs text-muted-foreground">
+        Week {weekKey} · {weekRange} ·{' '}
+        <a
+          href={`/week/${weekKey}`}
+          data-report-week-link
+          className="font-semibold underline underline-offset-2"
+        >
+          Step up to the week report
+        </a>
       </p>
       <h1 className="mb-3 text-2xl font-bold tracking-tight md:text-3xl">
         {day.headline}
@@ -288,6 +301,13 @@ export function DailyReportView({ day }: { day: ReportDay }) {
           className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
         >
           All daily reports
+        </a>
+        <a
+          href={`/week/${weekKey}`}
+          data-report-week-link-bottom
+          className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
+        >
+          This week&apos;s report
         </a>
         <a
           href={`/date/${day.date}`}

@@ -101,6 +101,20 @@ if (fs.existsSync(reportsDir)) {
   }
 }
 
+// Weekly reports are static output too. Add /week, every built ISO-week page
+// and every weekly feed file so new weeks are pinged after each refresh.
+const weekDir = path.join(ROOT, 'out', 'week')
+if (fs.existsSync(path.join(weekDir, 'index.html'))) {
+  urls.add(`${ORIGIN}/week`)
+}
+if (fs.existsSync(weekDir)) {
+  for (const entry of fs.readdirSync(weekDir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/^\d{4}-W\d{2}$/.test(entry.name)) continue
+    if (!fs.existsSync(path.join(weekDir, entry.name, 'index.html'))) continue
+    urls.add(`${ORIGIN}/week/${entry.name}`)
+  }
+}
+
 // Dated archive pages and outlet pages are static output too. Add the date
 // archive index, every dated day, every outlet page and its paginated list.
 const dateDir = path.join(ROOT, 'out', 'date')
@@ -157,6 +171,7 @@ function addFeedXmlFiles(dir, prefix) {
 addFeedXmlFiles(path.join(ROOT, 'out', 'feed', 'outlet'), '/feed/outlet')
 addFeedXmlFiles(path.join(ROOT, 'out', 'feed', 'compare'), '/feed/compare')
 addFeedXmlFiles(path.join(ROOT, 'out', 'feed', 'date'), '/feed/date')
+addFeedXmlFiles(path.join(ROOT, 'out', 'feed', 'week'), '/feed/week')
 addFeedXmlFiles(path.join(ROOT, 'out', 'feed', 'country'), '/feed/country')
 
 // The method page explains the one lean-split rule used on every page.
@@ -187,7 +202,7 @@ if (list.length === 0) {
   console.log('[indexnow] no changed story, compare, report or feed URLs')
   process.exit(0)
 }
-console.log(`[indexnow] pinging ${list.length} changed story/compare/report/hub/feed URL(s)`)
+console.log(`[indexnow] pinging ${list.length} changed story/compare/report/week/hub/feed URL(s)`)
 const result = spawnSync('node', ['scripts/indexnow-ping.mjs', '--urls', list.join(',')], {
   cwd: ROOT,
   stdio: 'inherit',

@@ -5,6 +5,7 @@ import { NEWS_SOURCES } from '@/lib/news-sources'
 import { buildOutletSlugs } from '@/lib/outlet-slugs'
 import { readCompareData } from '@/lib/compare-data'
 import { readReportsData } from '@/lib/reports-data'
+import { readWeeklyData } from '@/lib/weekly-data'
 import { readDateArchive } from '@/lib/date-archive-data'
 import { readHubCatalog } from '@/lib/hubs-data'
 import {
@@ -78,6 +79,7 @@ export async function GET() {
   const outlets = outletSlugs()
   const comparePairs = readCompareData().pairs.map((pair) => pair.key)
   const reportDates = readReportsData().days.map((day) => day.date)
+  const weekKeys = readWeeklyData().weeks.map((week) => week.key)
   const dateDates = readDateArchive().days.map((day) => day.date)
   const hubs = readHubCatalog()
   const countrySlugs = hubs.countries.map((hub) => hub.slug)
@@ -89,6 +91,7 @@ export async function GET() {
     comparePairs,
     compareEmbedPairs: comparePairs,
     reportDates,
+    weekKeys,
     dateDates,
     countrySlugs,
     topicSlugs,
@@ -122,7 +125,7 @@ export async function GET() {
     )
   }
 
-  const etag = `"nw-sitemap-${stories.length}-${outlets.length}-${comparePairs.length}-${comparePairs.length}-${reportDates.length}-${dateDates.length}-${countrySlugs.length}-${topicSlugs.length}-${lastmod}"`
+  const etag = `"nw-sitemap-${stories.length}-${outlets.length}-${comparePairs.length}-${comparePairs.length}-${reportDates.length}-${weekKeys.length}-${dateDates.length}-${countrySlugs.length}-${topicSlugs.length}-${lastmod}"`
 
   return new NextResponse(xml, {
     headers: {

@@ -10,17 +10,19 @@
  */
 
 import { useEffect, useState } from 'react'
-import { CalendarDays,Clock,Users } from 'lucide-react'
+import { CalendarDays,CalendarRange,Clock,Users } from 'lucide-react'
 import {
   goatCounterCountUrl,
   parseGoatCounterCount,
   utcDay,
+  utcDaysAgoStart,
   utcMonthStart,
 } from '@/lib/goatcounter'
 
 interface Counts {
   month: number
   today: number
+  week: number
   total: number
   fetchedAt: string
 }
@@ -62,16 +64,19 @@ export function StatsCounter({ code }: { code: string }) {
     const now = new Date()
     const today = utcDay(now)
     const monthStart = utcMonthStart(now)
+    const weekStart = utcDaysAgoStart(now, 7)
     Promise.all([
       fetchCount(goatCounterCountUrl(code, { start: monthStart, end: today })),
       fetchCount(goatCounterCountUrl(code, { start: today, end: today })),
+      fetchCount(goatCounterCountUrl(code, { start: weekStart, end: today })),
       fetchCount(goatCounterCountUrl(code)),
     ])
-      .then(([month, todayCount, total]) => {
+      .then(([month, todayCount, week, total]) => {
         if (cancelled) return
         setCounts({
           month,
           today: todayCount,
+          week,
           total,
           fetchedAt: new Date().toISOString(),
         })
@@ -107,7 +112,7 @@ export function StatsCounter({ code }: { code: string }) {
 
   return (
     <>
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border bg-muted/30 p-5">
           <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
             <CalendarDays className="h-4 w-4" />
@@ -130,6 +135,18 @@ export function StatsCounter({ code }: { code: string }) {
           </div>
           <div className="mt-1 text-sm text-muted-foreground">
             visits today (UTC)
+          </div>
+        </div>
+        <div className="rounded-xl border bg-muted/30 p-5">
+          <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+            <CalendarRange className="h-4 w-4" />
+            Last 7 days
+          </div>
+          <div className="mt-2 text-4xl font-extrabold tracking-tight">
+            {fmt(counts.week)}
+          </div>
+          <div className="mt-1 text-sm text-muted-foreground">
+            visits in the last 7 days (UTC)
           </div>
         </div>
         <div className="rounded-xl border bg-muted/30 p-5">

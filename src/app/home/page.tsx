@@ -102,6 +102,10 @@ export default async function HomeShell() {
             Daily coverage reports: how outlets split the news each day
           </a>{' '}
           ·{' '}
+          <a href="/week" className="underline">
+            Weekly coverage reports
+          </a>{' '}
+          ·{' '}
           <a href="/method" className="underline">
             How we count
           </a>

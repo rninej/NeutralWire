@@ -7,14 +7,14 @@ export const dynamic = 'force-static'
 export const revalidate = false
 
 export const metadata: Metadata = {
-  title: `RSS feeds — every outlet, country, comparison and day — ${SITE_NAME}`,
+  title: `RSS feeds — every outlet, country, comparison, day and week — ${SITE_NAME}`,
   description:
-    'Browse every NeutralWire RSS feed: outlet feeds, country feeds, compare pair feeds and dated archive feeds. Copy a feed URL and follow the stories in any feed reader.',
+    'Browse every NeutralWire RSS feed: outlet feeds, country feeds, compare pair feeds, dated archive feeds and weekly feeds. Copy a feed URL and follow the stories in any feed reader.',
   alternates: { canonical: '/feeds' },
   openGraph: {
     title: 'NeutralWire RSS feeds',
     description:
-      'Every outlet feed, country feed, compare pair feed and dated archive feed on NeutralWire in one static list.',
+      'Every outlet feed, country feed, compare pair feed, dated archive feed and weekly feed on NeutralWire in one static list.',
     type: 'website',
     url: '/feeds',
     siteName: SITE_NAME,
@@ -72,7 +72,7 @@ function absoluteFeedUrl(feedPath: string): string {
   return `${FEED_SITE_URL}${feedPath}`
 }
 
-function FeedRows({ kind, rows }: { kind: 'outlet' | 'pair' | 'date' | 'country'; rows: FeedRow[] }) {
+function FeedRows({ kind, rows }: { kind: 'outlet' | 'pair' | 'date' | 'week' | 'country'; rows: FeedRow[] }) {
   return (
     <ul className="divide-y divide-border rounded-xl border border-border text-sm">
       {rows.map((row) => {
@@ -128,13 +128,19 @@ export function FeedsIndexView() {
     feedPath: feed.feedPath,
     count: feed.count,
   }))
+  const weekRows: FeedRow[] = catalog.weeks.map((feed) => ({
+    key: feed.key,
+    label: feed.humanRange || feed.key,
+    feedPath: feed.feedPath,
+    count: feed.count,
+  }))
   const countryRows: FeedRow[] = catalog.countries.map((feed) => ({
     key: feed.slug,
     label: feed.name,
     feedPath: feed.feedPath,
     count: feed.count,
   }))
-  const total = outletRows.length + pairRows.length + dateRows.length + countryRows.length
+  const total = outletRows.length + pairRows.length + dateRows.length + weekRows.length + countryRows.length
 
   return (
     <div
@@ -148,7 +154,7 @@ export function FeedsIndexView() {
       <h1 className="mb-3 text-2xl font-bold tracking-tight md:text-3xl">RSS feeds</h1>
       <p className="mb-2 text-sm leading-relaxed text-muted-foreground">
         {outletRows.length} outlet feeds, {countryRows.length} country feeds,{' '}
-        {pairRows.length} compare pair feeds and {dateRows.length} dated archive feeds.
+        {pairRows.length} compare pair feeds, {dateRows.length} dated archive feeds and {weekRows.length} weekly feeds.
         Every feed is static RSS 2.0 with real story titles, links, dates and
         descriptions. Copy a feed URL into any feed reader.
       </p>
@@ -188,6 +194,16 @@ export function FeedsIndexView() {
           Newest 30 shared stories for each outlet pair.
         </p>
         <FeedRows kind="pair" rows={pairRows} />
+      </section>
+
+      <section data-feed-group="weekly" aria-labelledby="feeds-weekly-heading" className="mb-8">
+        <h2 id="feeds-weekly-heading" className="mb-2 text-lg font-bold">
+          Weekly ({weekRows.length})
+        </h2>
+        <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
+          Every story in each 7-day ISO week.
+        </p>
+        <FeedRows kind="week" rows={weekRows} />
       </section>
 
       <section data-feed-group="dates" aria-labelledby="feeds-dates-heading">

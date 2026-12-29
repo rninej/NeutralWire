@@ -318,6 +318,51 @@ function postprocess() {
     )
   console.log(`[pages-build] verified ${reportPages.length} report day pages`)
 
+  const weeklyFile = path.join(ROOT, 'public', 'data', 'weekly.json')
+  if (!fs.existsSync(weeklyFile)) {
+    throw new Error('public/data/weekly.json is missing')
+  }
+  const weeklyJson = JSON.parse(fs.readFileSync(weeklyFile, 'utf8'))
+  const weeklyWeeks = Array.isArray(weeklyJson.weeks) ? weeklyJson.weeks : []
+  if (weeklyWeeks.length === 0) {
+    throw new Error('weekly.json has no weekly reports')
+  }
+  const weekDir = path.join(OUT, 'week')
+  if (!fs.existsSync(path.join(weekDir, 'index.html'))) {
+    throw new Error('out/week/index.html is missing from the static export')
+  }
+  const weeksIndexHtml = fs.readFileSync(path.join(weekDir, 'index.html'), 'utf8')
+  for (const week of weeklyWeeks) {
+    const key = typeof week?.key === 'string' ? week.key : ''
+    if (!/^\d{4}-W\d{2}$/.test(key)) {
+      throw new Error(`weekly.json has invalid week key ${JSON.stringify(week?.key)}`)
+    }
+    const weekPath = path.join(weekDir, key, 'index.html')
+    if (!fs.existsSync(weekPath)) {
+      throw new Error(`out/week/${key}/index.html is missing from the static export`)
+    }
+    const weekHtml = fs.readFileSync(weekPath, 'utf8')
+    if (!weekHtml.includes(`data-week-page="${key}"`)) {
+      throw new Error(`out/week/${key}/index.html is missing the week report markup`)
+    }
+    if (!weeksIndexHtml.includes(`/week/${key}`)) {
+      throw new Error(`out/week/index.html is missing /week/${key}`)
+    }
+    if (!weeksIndexHtml.includes(`/feed/week/${key}.xml`)) {
+      throw new Error(`out/week/index.html is missing /feed/week/${key}.xml`)
+    }
+    if (!sitemapLocs.includes(`https://neutralwire.org/week/${key}`)) {
+      throw new Error(`sitemap.xml is missing /week/${key}`)
+    }
+    if (!sitemapLocs.includes(`https://neutralwire.org/feed/week/${key}.xml`)) {
+      throw new Error(`sitemap.xml is missing /feed/week/${key}.xml`)
+    }
+  }
+  if (!sitemapLocs.includes('https://neutralwire.org/week')) {
+    throw new Error('sitemap.xml is missing /week')
+  }
+  console.log(`[pages-build] verified ${weeklyWeeks.length} weekly report pages, feeds and sitemap entries`)
+
   const dateArchiveFile = path.join(ROOT, 'public', 'data', 'date-archive.json')
   if (!fs.existsSync(dateArchiveFile)) {
     throw new Error('public/data/date-archive.json is missing')
@@ -361,6 +406,7 @@ function postprocess() {
   const catalogOutlets = Array.isArray(catalog.outlets) ? catalog.outlets : []
   const catalogPairs = Array.isArray(catalog.pairs) ? catalog.pairs : []
   const catalogDates = Array.isArray(catalog.dates) ? catalog.dates : []
+  const catalogWeeks = Array.isArray(catalog.weeks) ? catalog.weeks : []
   const catalogCountries = Array.isArray(catalog.countries) ? catalog.countries : []
   const hubsFile = path.join(ROOT, 'public', 'data', 'hubs.json')
   if (!fs.existsSync(hubsFile)) {
@@ -393,6 +439,11 @@ function postprocess() {
   if (catalogDates.length !== dateDays.length) {
     throw new Error(
       `feeds.json has ${catalogDates.length} date feeds, expected ${dateDays.length}`,
+    )
+  }
+  if (catalogWeeks.length !== weeklyWeeks.length) {
+    throw new Error(
+      `feeds.json has ${catalogWeeks.length} weekly feeds, expected ${weeklyWeeks.length}`,
     )
   }
 
@@ -447,6 +498,7 @@ function postprocess() {
   verifyFeedKind('country', catalogCountries, path.join(OUT, 'feed', 'country'), 30)
   verifyFeedKind('compare', catalogPairs, path.join(OUT, 'feed', 'compare'), 30)
   verifyFeedKind('date', catalogDates, path.join(OUT, 'feed', 'date'), 0)
+  verifyFeedKind('week', catalogWeeks, path.join(OUT, 'feed', 'week'), 0)
 
   const feedsIndexPath = path.join(OUT, 'feeds', 'index.html')
   if (!fs.existsSync(feedsIndexPath)) {
@@ -457,7 +509,7 @@ function postprocess() {
     throw new Error(`out/feeds/index.html is ${feedsIndexSize} bytes, over the 400 KB limit`)
   }
   const feedsHtml = fs.readFileSync(feedsIndexPath, 'utf8')
-  for (const entry of [...catalogOutlets, ...catalogCountries, ...catalogPairs, ...catalogDates]) {
+  for (const entry of [...catalogOutlets, ...catalogCountries, ...catalogPairs, ...catalogDates, ...catalogWeeks]) {
     if (!feedsHtml.includes(entry.feedPath)) {
       throw new Error(`out/feeds/index.html is missing ${entry.feedPath}`)
     }
@@ -465,12 +517,12 @@ function postprocess() {
   if (!sitemapLocs.includes('https://neutralwire.org/feeds')) {
     throw new Error('sitemap.xml is missing /feeds')
   }
-  const sitemapFeedXml = sitemapLocs.filter((loc) => /\/feed\/(?:outlet|compare|date)\/[^/]+\.xml$/.test(loc))
+  const sitemapFeedXml = sitemapLocs.filter((loc) => /\/feed\/(?:outlet|country|compare|date)\/[^/]+\.xml$/.test(loc))
   if (sitemapFeedXml.length > 0) {
     throw new Error(`sitemap.xml must not list RSS feed files (found ${sitemapFeedXml[0]})`)
   }
   console.log(
-    `[pages-build] verified ${catalogOutlets.length} outlet feeds, ${catalogCountries.length} country feeds, ${catalogPairs.length} compare feeds and ${catalogDates.length} date feeds (${feedsIndexSize} byte /feeds/ index)`,
+    `[pages-build] verified ${catalogOutlets.length} outlet feeds, ${catalogCountries.length} country feeds, ${catalogPairs.length} compare feeds, ${catalogDates.length} date feeds and ${catalogWeeks.length} weekly feeds (${feedsIndexSize} byte /feeds/ index)`,
   )
 
   const countriesIndexPath = path.join(OUT, 'countries', 'index.html')
