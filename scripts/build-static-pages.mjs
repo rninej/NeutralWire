@@ -153,6 +153,22 @@ function postprocess() {
       html = noIconPreload
       changed = true
     }
+    // On pages that do not show the header icon, also remove the preload hint
+    // from the RSC payload. React hydration would otherwise add the preload
+    // again and warn that the image was not used.
+    if (f.rel !== 'index.html') {
+      const iconHint = String.raw`:HL[\"/icon-192.png\",\"image\",{\"fetchPriority\":\"high\"}]`
+      const iconPreload = String.raw`{\"rel\":\"preload\",\"as\":\"image\",\"href\":\"/icon-192.png\",\"fetchPriority\":\"high\"}`
+      if (html.includes(iconHint)) {
+        const flightNl = String.raw`\n`
+        html = html.replaceAll(flightNl + iconHint, '')
+        html = html.replaceAll(
+          iconPreload,
+          String.raw`{\"rel\":\"icon\",\"href\":\"/icon-192.png\"}`,
+        )
+        changed = true
+      }
+    }
     if (changed) fs.writeFileSync(f.full, html)
   }
 
