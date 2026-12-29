@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from '@/components/no-prefetch-link'
 import { ArrowLeft, ArrowLeftRight, Scale } from 'lucide-react'
 import { readCompareData } from '@/lib/compare-data'
+import { CompareEmbedBox } from '@/components/compare-embed-box'
 import type { CompareDataset } from '@/lib/compare-pages'
 import { SITE_NAME } from '@/lib/site'
 
@@ -121,6 +122,12 @@ export function CompareIndexView({ dataset }: { dataset: CompareDataset }) {
           same stories in this snapshot.
         </p>
       </section>
+
+      {dataset.pairs.length > 0 && (
+        <div data-compare-index-embed>
+          <CompareEmbedBox pair={dataset.pairs[0]} />
+        </div>
+      )}
 
       <div className="mt-8 flex flex-wrap gap-3 text-sm">
         <Link

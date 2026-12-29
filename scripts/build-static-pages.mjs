@@ -70,10 +70,14 @@ function postprocess() {
   }
   removeEmptyDirs(OUT)
 
-  // Route handlers at /embed/story/[id] are emitted without an extension.
-  // GitHub Pages maps clean URLs to .html files, so give them that extension.
-  const embedDir = path.join(OUT, 'embed', 'story')
-  if (fs.existsSync(embedDir)) {
+  // Route handlers at /embed/story/[id] and /embed/compare/[pair] are emitted
+  // without an extension. GitHub Pages maps clean URLs to .html files, so give
+  // them that extension.
+  for (const embedDir of [
+    path.join(OUT, 'embed', 'story'),
+    path.join(OUT, 'embed', 'compare'),
+  ]) {
+    if (!fs.existsSync(embedDir)) continue
     for (const entry of fs.readdirSync(embedDir, { withFileTypes: true })) {
       if (!entry.isFile() || entry.name.endsWith('.html')) continue
       const from = path.join(embedDir, entry.name)
@@ -218,6 +222,25 @@ function postprocess() {
     .readdirSync(compareDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(compareDir, entry.name, 'index.html')))
   console.log(`[pages-build] verified ${comparePages.length} compare pages`)
+
+  const compareEmbedDir = path.join(OUT, 'embed', 'compare')
+  if (!fs.existsSync(compareEmbedDir)) {
+    throw new Error('out/embed/compare is missing from the static export')
+  }
+  const compareEmbedPages = fs
+    .readdirSync(compareEmbedDir, { withFileTypes: true })
+    .filter(
+      (entry) =>
+        entry.isFile() &&
+        entry.name.endsWith('.html') &&
+        /^[a-z0-9-]+-vs-[a-z0-9-]+\.html$/.test(entry.name),
+    )
+  if (compareEmbedPages.length !== comparePages.length) {
+    throw new Error(
+      `expected ${comparePages.length} compare embed pages, found ${compareEmbedPages.length}`,
+    )
+  }
+  console.log(`[pages-build] verified ${compareEmbedPages.length} compare embed pages`)
 
   const reportsDir = path.join(OUT, 'reports')
   if (!fs.existsSync(path.join(reportsDir, 'index.html'))) {
