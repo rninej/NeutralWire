@@ -10,6 +10,7 @@ import {
 } from '@/lib/weekly-data'
 import { readCompareData } from '@/lib/compare-data'
 import { outletSlugForSource } from '@/lib/outlet-slugs'
+import { builtOutletSlugForSource } from '@/lib/story-page-data'
 import { SITE_NAME } from '@/lib/site'
 
 export const dynamic = 'force-static'
@@ -105,10 +106,13 @@ function jsonLdFor(week: WeekReport): string {
 export function WeeklyReportView({
   week,
   knownPairKeys = new Set<string>(),
+  outletSlugFor = outletSlugForSource,
 }: {
   week: WeekReport
   knownPairKeys?: ReadonlySet<string>
+  outletSlugFor?: (id?: string, name?: string) => string | null
 }) {
+  const outletSlug = (id?: string, name?: string): string | null => outletSlugFor(id, name)
   const leanCounts = week.storiesByLean
   const leanPercents = week.leanSplit.percents
   const mentionTotal = week.leanSplit.total
@@ -314,7 +318,7 @@ export function WeeklyReportView({
             className="divide-y divide-border rounded-xl border border-border"
           >
             {week.topOutlets.map((outlet, index) => {
-              const slug = outletSlugForSource(outlet.id, outlet.name) || 'outlet'
+              const slug = outletSlug(outlet.id, outlet.name)
               return (
                 <li
                   key={`${outlet.id}-${outlet.name}`}
@@ -326,9 +330,13 @@ export function WeeklyReportView({
                       {index + 1}
                     </span>
                     <div className="min-w-0">
-                      <a href={`/outlet/${encodeURIComponent(slug)}`} className="font-semibold hover:underline">
-                        {outlet.name}
-                      </a>
+                      {slug ? (
+                        <a href={`/outlet/${encodeURIComponent(slug)}`} className="font-semibold hover:underline">
+                          {outlet.name}
+                        </a>
+                      ) : (
+                        <span className="font-semibold">{outlet.name}</span>
+                      )}
                       <p className="mt-1 text-xs text-muted-foreground">
                         {outlet.storyCount} {outlet.storyCount === 1 ? 'story' : 'stories'} ·
                         widest spread {outlet.widestSpread} of outlet leans
@@ -371,8 +379,8 @@ export function WeeklyReportView({
           >
             {week.topPairs.map((pair) => {
               const key = pairKeyFor(pair.a, pair.b)
-              const aSlug = outletSlugForSource(pair.a.id, pair.a.name) || 'outlet'
-              const bSlug = outletSlugForSource(pair.b.id, pair.b.name) || 'outlet'
+              const aSlug = outletSlug(pair.a.id, pair.a.name)
+              const bSlug = outletSlug(pair.b.id, pair.b.name)
               return (
                 <li key={key} data-week-pair={key} className="p-4 text-sm">
                   {knownPairKeys.has(key) ? (
@@ -381,13 +389,21 @@ export function WeeklyReportView({
                     </a>
                   ) : (
                     <span className="font-semibold">
-                      <a href={`/outlet/${encodeURIComponent(aSlug)}`} className="hover:underline">
-                        {pair.a.name}
-                      </a>{' '}
+                      {aSlug ? (
+                        <a href={`/outlet/${encodeURIComponent(aSlug)}`} className="hover:underline">
+                          {pair.a.name}
+                        </a>
+                      ) : (
+                        pair.a.name
+                      )}{' '}
                       vs{' '}
-                      <a href={`/outlet/${encodeURIComponent(bSlug)}`} className="hover:underline">
-                        {pair.b.name}
-                      </a>
+                      {bSlug ? (
+                        <a href={`/outlet/${encodeURIComponent(bSlug)}`} className="hover:underline">
+                          {pair.b.name}
+                        </a>
+                      ) : (
+                        pair.b.name
+                      )}
                     </span>
                   )}
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -460,5 +476,11 @@ export default async function WeeklyReportPage({ params }: WeekProps) {
   const week = readWeeklyReport(key)
   if (!week) notFound()
   const knownPairKeys = new Set(readCompareData().pairs.map((pair) => pair.key))
-  return <WeeklyReportView week={week} knownPairKeys={knownPairKeys} />
+  return (
+    <WeeklyReportView
+      week={week}
+      knownPairKeys={knownPairKeys}
+      outletSlugFor={builtOutletSlugForSource}
+    />
+  )
 }

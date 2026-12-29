@@ -86,6 +86,7 @@ export function buildNewsArticleJsonLd(
   id: string,
   topic: TopicArticle & { archivedAt?: number },
   storedSummary: string | null,
+  allowedOutletSlugs?: ReadonlySet<string>,
 ): string {
   const canonical = storyCanonicalUrl(id)
   const image = [storyCardPath(id), ogImageForTopic(id), heroImageForUrl(topic.imageUrl)]
@@ -105,7 +106,9 @@ export function buildNewsArticleJsonLd(
       '@type': 'Organization',
       name,
     }
-    if (slug) mention.url = `${SITE_URL}/outlet/${slug}`
+    if (slug && (!allowedOutletSlugs || allowedOutletSlugs.has(slug))) {
+      mention.url = `${SITE_URL}/outlet/${slug}`
+    }
     mentions.push(mention)
     if (mentions.length >= 12) break
   }

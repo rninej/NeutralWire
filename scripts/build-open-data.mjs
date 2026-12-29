@@ -16,6 +16,7 @@ import {
 import { buildDailyReports, buildWeeklyReports } from '../src/lib/reports-core.mjs'
 import { buildDateArchive } from '../src/lib/date-archive-core.mjs'
 import { buildOutletStoriesIndex } from '../src/lib/outlet-stories-core.mjs'
+import { buildOutletSlugLookupFromOutlets } from '../src/lib/outlet-slugs-core.mjs'
 import { buildFeedCatalog } from '../src/lib/feeds-core.mjs'
 import { buildHubCatalog } from '../src/lib/hubs-core.mjs'
 
@@ -178,6 +179,28 @@ function main() {
   )
   console.log(
     `[open-data] wrote ${dateArchive.days.length} dated archive day pages covering ${dateArchive.days.reduce((sum, day) => sum + day.storyCount, 0)} stories`,
+  )
+
+  // Built outlet slugs: story and week pages link only these outlets, so
+  // /outlet/<slug> links never point at a page that was not generated.
+  const builtOutlets = (Array.isArray(openData.outlets) ? openData.outlets : []).filter((outlet) => {
+    if (!outlet || typeof outlet !== 'object') return false
+    if (typeof outlet.id !== 'string' || !outlet.id.trim()) return false
+    if (typeof outlet.name !== 'string' || !outlet.name.trim()) return false
+    const rating = typeof outlet.rating === 'string' ? outlet.rating.toLowerCase() : ''
+    return rating === 'left' || rating === 'center' || rating === 'centre' || rating === 'right'
+  })
+  const outletSlugLookup = buildOutletSlugLookupFromOutlets(builtOutlets)
+  fs.writeFileSync(
+    path.join(DATA_DIR, 'outlet-slugs.json'),
+    JSON.stringify({
+      updatedAt: new Date().toISOString(),
+      byId: Object.fromEntries(outletSlugLookup.byId),
+      byName: Object.fromEntries(outletSlugLookup.byName),
+    }),
+  )
+  console.log(
+    `[open-data] wrote outlet slug index for ${outletSlugLookup.bySlug.size} built outlet pages`,
   )
 
   // Per-outlet story index for outlet story lists and story page "More from" links.

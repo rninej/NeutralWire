@@ -200,3 +200,37 @@ export function readStoryMoreFromOutlet(
   }
   return null
 }
+
+interface BuiltOutletSlugIndex {
+  byId?: Record<string, unknown>
+  byName?: Record<string, unknown>
+}
+
+let outletSlugsMemo: { byId: Record<string, string>; byName: Record<string, string> } | undefined
+
+/** Outlet slugs that have a generated /outlet/<slug> page. */
+export function readBuiltOutletSlugs(): { byId: Record<string, string>; byName: Record<string, string> } {
+  if (outletSlugsMemo) return outletSlugsMemo
+  const raw = readJson<BuiltOutletSlugIndex>('outlet-slugs.json')
+  const clean = (value: unknown): Record<string, string> => {
+    const out: Record<string, string> = {}
+    if (value && typeof value === 'object') {
+      for (const [key, slug] of Object.entries(value as Record<string, unknown>)) {
+        if (typeof slug === 'string' && slug.trim()) out[key] = slug.trim()
+      }
+    }
+    return out
+  }
+  outletSlugsMemo = { byId: clean(raw?.byId), byName: clean(raw?.byName) }
+  return outletSlugsMemo
+}
+
+/** Built outlet slug for one source, or null when that outlet page does not exist. */
+export function builtOutletSlugForSource(sourceId?: string, sourceName?: string): string | null {
+  const lookup = readBuiltOutletSlugs()
+  const id = (sourceId || '').toLowerCase().trim()
+  if (id && lookup.byId[id]) return lookup.byId[id]
+  const nameKey = (sourceName || '').toLowerCase().replace(/\s+/g, ' ').trim()
+  if (nameKey && lookup.byName[nameKey]) return lookup.byName[nameKey]
+  return null
+}
