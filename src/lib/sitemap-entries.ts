@@ -88,6 +88,12 @@ export function buildSitemapEntries(
     priority: 0.6,
   })
   entries.push({
+    url: `${base}/feeds/neutralwire.opml`,
+    lastModified: now,
+    changeFrequency: 'weekly',
+    priority: 0.5,
+  })
+  entries.push({
     url: `${base}/countries`,
     lastModified: now,
     changeFrequency: 'weekly',

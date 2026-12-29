@@ -19,7 +19,7 @@ import { spawnSync } from 'node:child_process'
 import { stripNextRuntime, isStaticContentPage } from './static-page-transform.mjs'
 import { collectSnapshotStoryIds, verifyHomeExportAssets, verifyStoryExportAssets } from './home-assets.mjs'
 import { verifyExtensionExportAssets } from './extension-assets.mjs'
-import { validateRssXml } from '../src/lib/feeds-core.mjs'
+import { validateRssXml, validateOpmlCatalog } from '../src/lib/feeds-core.mjs'
 
 const ROOT = process.cwd()
 const BUILD_STARTED_AT = Date.now()
@@ -517,12 +517,49 @@ function postprocess() {
   if (!sitemapLocs.includes('https://neutralwire.org/feeds')) {
     throw new Error('sitemap.xml is missing /feeds')
   }
+  const opmlPath = path.join(OUT, 'feeds', 'neutralwire.opml')
+  if (!fs.existsSync(opmlPath)) {
+    throw new Error('out/feeds/neutralwire.opml is missing from the static export')
+  }
+  const opmlXml = fs.readFileSync(opmlPath, 'utf8')
+  const opmlSize = fs.statSync(opmlPath).size
+  const opmlChecked = validateOpmlCatalog(opmlXml, catalog)
+  if (!opmlChecked.ok) {
+    throw new Error(`out/feeds/neutralwire.opml is invalid: ${opmlChecked.error}`)
+  }
+  const expectedFeedCount =
+    catalogOutlets.length + catalogPairs.length + catalogDates.length + catalogWeeks.length + catalogCountries.length
+  if (opmlChecked.feedCount !== expectedFeedCount) {
+    throw new Error(
+      `out/feeds/neutralwire.opml has ${opmlChecked.feedCount} feeds, expected ${expectedFeedCount}`,
+    )
+  }
+  if (opmlSize >= 200 * 1024) {
+    console.warn(`[pages-build] warning: out/feeds/neutralwire.opml is ${opmlSize} bytes, over 200 KB`)
+  }
+  if (!feedsHtml.includes('data-feed-downloads')) {
+    throw new Error('out/feeds/index.html is missing the downloads block')
+  }
+  for (const href of ['/feeds/neutralwire.opml', '/data/feeds.json']) {
+    if (!feedsHtml.includes(`href="${href}"`)) {
+      throw new Error(`out/feeds/index.html downloads block is missing ${href}`)
+    }
+  }
+  if (!fs.existsSync(path.join(OUT, 'data', 'feeds.json'))) {
+    throw new Error('out/data/feeds.json is missing from the static export')
+  }
+  if (!sitemapLocs.includes('https://neutralwire.org/feeds/neutralwire.opml')) {
+    throw new Error('sitemap.xml is missing /feeds/neutralwire.opml')
+  }
   const sitemapFeedXml = sitemapLocs.filter((loc) => /\/feed\/(?:outlet|country|compare|date)\/[^/]+\.xml$/.test(loc))
   if (sitemapFeedXml.length > 0) {
     throw new Error(`sitemap.xml must not list RSS feed files (found ${sitemapFeedXml[0]})`)
   }
   console.log(
     `[pages-build] verified ${catalogOutlets.length} outlet feeds, ${catalogCountries.length} country feeds, ${catalogPairs.length} compare feeds, ${catalogDates.length} date feeds and ${catalogWeeks.length} weekly feeds (${feedsIndexSize} byte /feeds/ index)`,
+  )
+  console.log(
+    `[pages-build] verified /feeds/neutralwire.opml has ${opmlChecked.feedCount} feeds in ${opmlSize} bytes and is listed in sitemap.xml`,
   )
 
   const countriesIndexPath = path.join(OUT, 'countries', 'index.html')

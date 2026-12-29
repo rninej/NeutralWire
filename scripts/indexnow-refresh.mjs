@@ -153,6 +153,10 @@ const feedsIndex = path.join(ROOT, 'out', 'feeds', 'index.html')
 if (fs.existsSync(feedsIndex)) {
   urls.add(`${ORIGIN}/feeds`)
 }
+const opmlFeed = path.join(ROOT, 'out', 'feeds', 'neutralwire.opml')
+if (fs.existsSync(opmlFeed)) {
+  urls.add(`${ORIGIN}/feeds/neutralwire.opml`)
+}
 function addFeedXmlFiles(dir, prefix) {
   if (!fs.existsSync(dir)) return
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
