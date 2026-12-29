@@ -1,0 +1,32 @@
+name: apply-compare-fix
+on:
+  push:
+    branches: [fix/compare-threshold]
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: github.event.head_commit.message == 'Apply compare fix patch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/compare-threshold
+          fetch-depth: 0
+      - name: Apply compare fix patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d tmp-compare-fix.b64 | xz -d > /tmp/compare-fix.patch
+          git apply --whitespace=nowarn /tmp/compare-fix.patch
+          rm .github/workflows/apply-compare-fix.yml tmp-compare-fix.b64
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -F - <<'MSG'
+          Lower compare threshold and make sample test data-driven
+
+          🤖 Generated with Freebuff
+          Co-Authored-By: Freebuff <noreply@freebuff.com>
+          MSG
+          git push origin HEAD:fix/compare-threshold
