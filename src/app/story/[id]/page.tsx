@@ -4,13 +4,12 @@ import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import type { FeedArticle } from '@/lib/news-aggregator'
 import { isUsefulSummary, isEditionRoundupText } from '@/lib/story-quality'
-import { isTemplateSummary } from '@/lib/summary-sections'
 import { dedupeTopic } from '@/lib/topic-dedupe'
-import { readStaticStory, readStoryIndex } from '@/lib/static-data'
-import { STORY_PAGE_LIMIT, selectNewestStoryPages } from '@/lib/story-pages'
+import { readStoryPage, readStoryPageIds } from '@/lib/story-page-data'
+import { STORY_PAGE_LIMIT } from '@/lib/story-pages'
 import { getRating } from '@/lib/source-ratings'
-import { BiasBar } from '@/components/bias-bar'
-import { StorySummaryLive } from '@/components/story-summary-live'
+import { StaticBiasBar } from '@/components/bias-bar-static'
+import { StorySummaryStatic } from '@/components/story-summary-static'
 import { ShareButtons } from '@/components/share-buttons'
 import { StarOnGitHub } from '@/components/star-on-github'
 import { storyShareUrl } from '@/lib/share'
@@ -77,16 +76,14 @@ export const dynamicParams = false
 export const revalidate = false
 
 export function generateStaticParams() {
-  const ids = selectNewestStoryPages(readStoryIndex(), STORY_PAGE_LIMIT).map(
-    (story) => story.id,
-  )
+  const ids = readStoryPageIds().slice(0, STORY_PAGE_LIMIT)
   return ids.map((id) => ({ id }))
 }
 
-let storyMemo: { id: string; value: ReturnType<typeof readStaticStory> } | null = null
-function getStoryData(id: string): ReturnType<typeof readStaticStory> {
+let storyMemo: { id: string; value: ReturnType<typeof readStoryPage> } | null = null
+function getStoryData(id: string): ReturnType<typeof readStoryPage> {
   if (storyMemo && storyMemo.id === id) return storyMemo.value
-  const story = readStaticStory(id)
+  const story = readStoryPage(id)
   if (!story || !story.topic || !story.topic.title) return null
   const value = { topic: dedupeTopic(story.topic), storedSummary: story.storedSummary }
   storyMemo = { id, value }
@@ -337,7 +334,7 @@ export default async function StoryPage({ params }: StoryProps) {
               </span>
             </div>
           </div>
-          <BiasBar
+          <StaticBiasBar
             left={topic.leanLeft}
             center={topic.leanCenter}
             right={topic.leanRight}
@@ -472,24 +469,10 @@ export default async function StoryPage({ params }: StoryProps) {
             getStoryData), so the raw HTML normally ships the complete
             LLM summary — what Googlebot indexes. ── */}
         <div className="mt-6">
-          <StorySummaryLive
-            topicId={id}
-            title={topic.title}
-            articles={(topic.articles || []).slice(0, 12).map((a) => ({
-              title: a.title,
-              description: a.description || '',
-              sourceName: a.sourceName,
-              leaning: a.leaning || '',
-            }))}
-            // isUsefulSummary rejects multi-story edition roundups (the France 24
-            // "Also in this edition..." bug) -- a polluted wire snippet must
-            // never render under the Neutral Summary heading, not even for
-            // the seconds before the real summary generates.
+          <StorySummaryStatic
             initialSummary={
               storedSummary || (isUsefulSummary(topic.summary) ? topic.summary : '')
             }
-            hasStoredSummary={Boolean(storedSummary)}
-            autoGenerate={false}
           />
         </div>
 
