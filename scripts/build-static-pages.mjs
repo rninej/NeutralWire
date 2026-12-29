@@ -142,6 +142,17 @@ function postprocess() {
         changed = true
       }
     }
+    // Drop the layout's manual high-priority icon preload in the static
+    // export. Home gets an automatic preload from its real header image;
+    // other pages never use icon-192, so the manual preload warns as unused.
+    const noIconPreload = html.replace(
+      /<link(?=[^>]*rel="preload")(?=[^>]*href="\/icon-192\.png")(?=[^>]*fetchPriority="high")[^>]*\/?>/g,
+      '',
+    )
+    if (noIconPreload !== html) {
+      html = noIconPreload
+      changed = true
+    }
     if (changed) fs.writeFileSync(f.full, html)
   }
 

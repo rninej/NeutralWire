@@ -30,6 +30,8 @@ export default function NotFound() {
             alt=""
             width={30}
             height={30}
+            loading="lazy"
+            decoding="async"
             className="h-[30px] w-[30px] rounded-md ring-1 ring-black/10 dark:ring-white/20"
           />
           <span className="text-base font-extrabold tracking-tight">{SITE_NAME}</span>
