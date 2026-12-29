@@ -6,7 +6,8 @@ import type { FeedArticle } from '@/lib/news-aggregator'
 import { isUsefulSummary, isEditionRoundupText } from '@/lib/story-quality'
 import { isTemplateSummary } from '@/lib/summary-sections'
 import { dedupeTopic } from '@/lib/topic-dedupe'
-import { readStaticStory, readStaticManifest } from '@/lib/static-data'
+import { readStaticStory, readStoryIndex } from '@/lib/static-data'
+import { STORY_PAGE_LIMIT, selectNewestStoryPages } from '@/lib/story-pages'
 import { getRating } from '@/lib/source-ratings'
 import { BiasBar } from '@/components/bias-bar'
 import { StorySummaryLive } from '@/components/story-summary-live'
@@ -67,16 +68,19 @@ import {
  * - `isBasedOn` links every outlet article — provenance / E-E-A-T signal.
  */
 
-// Fully static story pages (Dec 26, 2026 zero-function design): every
-// story is pre-rendered at build from public/data/stories/<id>.json.
-// Unknown ids are a plain static 404. No request-time function runs.
+// Fully static story pages (Dec 26, 2026 zero-function design): the newest
+// 1000 stories by latestSeen are pre-rendered at build from
+// public/data/stories/<id>.json. Unknown ids are a plain static 404. No
+// request-time function runs.
 export const dynamic = 'force-static'
 export const dynamicParams = false
 export const revalidate = false
 
 export function generateStaticParams() {
-  const ids = readStaticManifest().storyIds || []
-  return ids.slice(0, 2000).map((id) => ({ id }))
+  const ids = selectNewestStoryPages(readStoryIndex(), STORY_PAGE_LIMIT).map(
+    (story) => story.id,
+  )
+  return ids.map((id) => ({ id }))
 }
 
 let storyMemo: { id: string; value: ReturnType<typeof readStaticStory> } | null = null
