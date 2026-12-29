@@ -46,7 +46,10 @@ export async function generateMetadata({ params }: DateProps): Promise<Metadata>
   return {
     title: fields.title,
     description: fields.description,
-    alternates: { canonical: fields.canonical },
+    alternates: {
+      canonical: fields.canonical,
+      types: { 'application/rss+xml': `/feed/date/${day.date}.xml` },
+    },
     openGraph: {
       title: fields.title,
       description: fields.description,
