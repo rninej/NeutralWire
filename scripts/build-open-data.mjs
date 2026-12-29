@@ -9,7 +9,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { buildOpenData, parseNewsSources } from '../src/lib/open-data-core.mjs'
 import { buildRelatedStories } from '../src/lib/story-related.mjs'
-import { buildStoryCompares } from '../src/lib/compare-story-core.mjs'
+import {
+  buildStoryCompares,
+  COMPARE_SNAPSHOT_STORY_LIMIT,
+} from '../src/lib/compare-story-core.mjs'
 import { buildDailyReports } from '../src/lib/reports-core.mjs'
 
 const ROOT = process.cwd()
@@ -60,10 +63,10 @@ function main() {
     ).toFixed(0)} KB)`,
   )
 
-  // Small newest-first id list for /story/[id] generateStaticParams. Keeps the
-  // story page build-time reader to one small file instead of open-data.json.
-  const PAGE_LIMIT = 1000
-  const storyIds = (openData.stories || [])
+  // Full newest-first id list for /story/[id] generateStaticParams. Every
+  // story in the snapshot gets a static page; keeps the story page build-time
+  // reader to one small file instead of open-data.json.
+  const storyRows = (openData.stories || [])
     .map((s) => ({ id: String(s?.id || '').trim(), latestSeen: Number(s?.latestSeen) }))
     .filter((s) => /^[A-Za-z0-9_-]+$/.test(s.id) && s.id.length > 0)
     .sort((a, b) => {
@@ -72,11 +75,10 @@ function main() {
       if (at !== bt) return bt - at
       return a.id.localeCompare(b.id)
     })
-    .slice(0, PAGE_LIMIT)
-    .map((s) => s.id)
-  // Daily coverage reports for the last 30 days. Top stories from a report
-  // day may be older than the newest 1000 story pages, so add their ids as
-  // extra story pages below; every report story link then resolves.
+  const storyIds = storyRows.map((s) => s.id)
+  const latestSeenById = new Map(storyRows.map((s) => [s.id, s.latestSeen]))
+  // Daily coverage reports for the last 30 days. Keep every report story id
+  // in the page list too, even if a future snapshot adds an id only there.
   const reports = buildDailyReports(openData)
   fs.writeFileSync(
     path.join(DATA_DIR, 'reports.json'),
@@ -94,18 +96,25 @@ function main() {
   for (const id of reportStoryIds) {
     if (!allPageIds.includes(id)) allPageIds.push(id)
   }
+  // Keep the complete list newest-first, including any report-only ids.
+  allPageIds.sort((a, b) => {
+    const at = latestSeenById.get(a) ?? -Infinity
+    const bt = latestSeenById.get(b) ?? -Infinity
+    if (at !== bt) return bt - at
+    return a.localeCompare(b)
+  })
   fs.writeFileSync(
     path.join(DATA_DIR, 'story-pages.json'),
     JSON.stringify({ updatedAt: new Date().toISOString(), storyIds: allPageIds }),
   )
   console.log(
-    `[open-data] wrote ${allPageIds.length} story-page ids (${allPageIds.length - storyIds.length} report top stories) to public/data/story-pages.json`,
+    `[open-data] wrote ${allPageIds.length} story-page ids (${allPageIds.length - storyIds.length} report-only stories) to public/data/story-pages.json`,
   )
 
   // Related story links: built only from the story ids that become static
   // story pages, so every related link resolves to a real page (never 404).
   const topicById = new Map(stories.map((s) => [s.id, s.topic]))
-  const pageStories = storyIds
+  const pageStories = allPageIds
     .map((id) => {
       const topic = topicById.get(id)
       if (!topic || !topic.title) return null
@@ -124,9 +133,14 @@ function main() {
   )
   console.log(`[open-data] wrote related stories for ${Object.keys(related).length} story pages`)
 
-  // Outlet comparison links for each built story page. Small map so story
-  // pages do not need to load the full open-data or compare dataset.
-  const compares = buildStoryCompares(openData, storyIds)
+  // Outlet comparison links for each built story page. Pair selection and
+  // counts use the newest 1,000 stories, matching the compare pages; links
+  // are emitted for every story page so older pages get the same block.
+  const compares = buildStoryCompares(
+    openData,
+    allPageIds,
+    storyIds.slice(0, COMPARE_SNAPSHOT_STORY_LIMIT),
+  )
   fs.writeFileSync(
     path.join(DATA_DIR, 'story-compares.json'),
     JSON.stringify({ updatedAt: new Date().toISOString(), ...compares }),

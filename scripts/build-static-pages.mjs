@@ -17,10 +17,11 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { stripNextRuntime, isStaticContentPage } from './static-page-transform.mjs'
-import { verifyHomeExportAssets, verifyStoryExportAssets } from './home-assets.mjs'
+import { collectSnapshotStoryIds, verifyHomeExportAssets, verifyStoryExportAssets } from './home-assets.mjs'
 import { verifyExtensionExportAssets } from './extension-assets.mjs'
 
 const ROOT = process.cwd()
+const BUILD_STARTED_AT = Date.now()
 const SRC_APP = path.join(ROOT, 'src', 'app')
 const PAGES_SRC = path.join(ROOT, 'scripts', 'static-pages')
 const OUT = path.join(ROOT, 'out')
@@ -208,6 +209,66 @@ function postprocess() {
   console.log(`[pages-build] verified ${homeAssets.checked} home JSON assets`)
   const storyAssets = verifyStoryExportAssets(OUT)
   console.log(`[pages-build] verified ${storyAssets.checked} story snapshot files`)
+
+  // Every story in the snapshot must have a pre-rendered page, and every
+  // story page must be listed in the sitemap. Fail the build if either set
+  // drifts from the snapshot.
+  const snapshotStoryIds = collectSnapshotStoryIds(path.join(OUT, 'data'))
+  const storyDir = path.join(OUT, 'story')
+  const storyPageIds = new Set(
+    fs.existsSync(storyDir)
+      ? fs
+          .readdirSync(storyDir, { withFileTypes: true })
+          .filter(
+            (entry) =>
+              entry.isDirectory() && fs.existsSync(path.join(storyDir, entry.name, 'index.html')),
+          )
+          .map((entry) => entry.name)
+      : [],
+  )
+  const missingStoryPages = snapshotStoryIds.filter((id) => !storyPageIds.has(id))
+  if (storyPageIds.size !== snapshotStoryIds.length || missingStoryPages.length > 0) {
+    throw new Error(
+      `expected ${snapshotStoryIds.length} story pages, found ${storyPageIds.size}` +
+        (missingStoryPages.length
+          ? ` (missing ${missingStoryPages.slice(0, 5).join(', ')}${missingStoryPages.length > 5 ? ' ...' : ''})`
+          : ''),
+    )
+  }
+  console.log(`[pages-build] verified ${storyPageIds.size} story pages`)
+
+  const sitemapPath = path.join(OUT, 'sitemap.xml')
+  if (!fs.existsSync(sitemapPath)) {
+    throw new Error('out/sitemap.xml is missing from the static export')
+  }
+  const sitemapXml = fs.readFileSync(sitemapPath, 'utf8')
+  if (!sitemapXml.includes('<urlset') || !sitemapXml.includes('</urlset>')) {
+    throw new Error('out/sitemap.xml is not a valid urlset document')
+  }
+  const sitemapLocs = [...sitemapXml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)].map((m) =>
+    m[1].replace(/&amp;/g, '&'),
+  )
+  if (sitemapLocs.length >= 50_000) {
+    throw new Error(
+      `sitemap.xml has ${sitemapLocs.length} URLs, at or over the 50,000 URL per-file limit`,
+    )
+  }
+  const sitemapStoryIds = new Set(
+    sitemapLocs
+      .map((loc) => /^https:\/\/neutralwire\.org\/story\/([^/?#]+)$/.exec(loc)?.[1])
+      .filter(Boolean)
+      .map((id) => decodeURIComponent(id)),
+  )
+  const missingSitemapStories = snapshotStoryIds.filter((id) => !sitemapStoryIds.has(id))
+  if (sitemapStoryIds.size !== snapshotStoryIds.length || missingSitemapStories.length > 0) {
+    throw new Error(
+      `sitemap.xml lists ${sitemapStoryIds.size} story URLs, expected ${snapshotStoryIds.length}` +
+        (missingSitemapStories.length ? ` (missing ${missingSitemapStories.slice(0, 5).join(', ')})` : ''),
+    )
+  }
+  console.log(
+    `[pages-build] verified sitemap.xml has ${sitemapLocs.length} URLs including all ${sitemapStoryIds.size} story pages`,
+  )
   const extensionManifest = JSON.parse(
     fs.readFileSync(path.join(ROOT, 'extension', 'manifest.json'), 'utf8'),
   )
@@ -259,7 +320,9 @@ function postprocess() {
   const finalFiles = walkFiles(OUT)
   const totalBytes = finalFiles.reduce((sum, f) => sum + f.size, 0)
   const mib = (totalBytes / (1024 * 1024)).toFixed(1)
-  console.log(`[pages-build] ${finalFiles.length} files, ${mib} MiB in out/`)
+  console.log(
+    `[pages-build] ${finalFiles.length} files, ${mib} MiB in out/ (${((Date.now() - BUILD_STARTED_AT) / 1000).toFixed(1)}s)`,
+  )
   if (totalBytes > MAX_PAGES_BYTES) {
     throw new Error(
       `Pages artifact is ${mib} MiB, over GitHub Pages' 1 GiB published-site limit`,

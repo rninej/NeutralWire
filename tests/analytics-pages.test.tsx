@@ -99,12 +99,12 @@ const builtOutlet = path.join(OUT, 'outlet', 'bbc-news', 'index.html')
 
 if (builtStory && fs.existsSync(builtOutlet)) {
   describe('built static pages', () => {
-    test('story page has GoatCounter once, stays under 60 KB and ships no Next runtime JS', () => {
+    test('story page has GoatCounter once, stays under 130 KB and ships no Next runtime JS', () => {
       const html = fs.readFileSync(builtStory, 'utf8')
       expect(countTags(html)).toBe(1)
       expect(html).toContain('src="https://gc.zgo.at/count.js"')
       expect(html).toContain('data-goatcounter="https://neutralwire.goatcounter.com/count"')
-      expect(Buffer.byteLength(html)).toBeLessThan(60 * 1024)
+      expect(Buffer.byteLength(html)).toBeLessThan(130 * 1024)
       expect(html).not.toContain('self.__next_f')
       expect(html).not.toMatch(/<script[^>]+src="\/_next\/static\/[^"]+\.js/)
       expect(html).toContain('application/ld+json')

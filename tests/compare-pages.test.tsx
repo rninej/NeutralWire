@@ -3,7 +3,11 @@ import { describe, expect, test } from 'bun:test'
 import fs from 'node:fs'
 import path from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { buildComparePages, COMPARE_PAIR_THRESHOLD } from '../src/lib/compare-pages'
+import {
+  buildComparePages,
+  COMPARE_PAIR_THRESHOLD,
+  COMPARE_SNAPSHOT_STORY_LIMIT,
+} from '../src/lib/compare-pages'
 import { readCompareData } from '../src/lib/compare-data'
 import ComparePairPage, {
   ComparePairView,
@@ -20,7 +24,7 @@ import { buildOutletPageData } from '../src/lib/outlet-pages'
 import { buildSitemapEntries } from '../src/lib/sitemap-entries'
 import { buildNewsSitemapXml } from '../src/lib/news-sitemap'
 import { readStaticJson, readStaticStory, readStoryIndex } from '../src/lib/static-data'
-import { selectNewestStoryPages, STORY_PAGE_LIMIT } from '../src/lib/story-pages'
+import { selectNewestStoryPages } from '../src/lib/story-pages'
 import { isStaticContentPage, stripNextRuntime } from '../scripts/static-page-transform.mjs'
 
 const OUTLETS = [
@@ -247,7 +251,7 @@ if (fs.existsSync(OPEN_DATA)) {
   describe('actual snapshot sample pair', () => {
     test('BBC News vs Fox News count matches the raw snapshot stories', () => {
       const dataset = readCompareData()
-      expect(dataset.snapshotStoryCount).toBe(STORY_PAGE_LIMIT)
+      expect(dataset.snapshotStoryCount).toBe(COMPARE_SNAPSHOT_STORY_LIMIT)
       expect(dataset.threshold).toBe(COMPARE_PAIR_THRESHOLD)
       expect(dataset.threshold).toBe(10)
       expect(dataset.cap).toBe(200)
@@ -266,7 +270,9 @@ if (fs.existsSync(OPEN_DATA)) {
         stories?: { id?: string; outlets?: { id?: string }[] }[]
       }>('open-data.json')
       const builtIds = new Set(
-        selectNewestStoryPages(readStoryIndex(), STORY_PAGE_LIMIT).map((story) => story.id),
+        selectNewestStoryPages(readStoryIndex(), COMPARE_SNAPSHOT_STORY_LIMIT).map(
+          (story) => story.id,
+        ),
       )
       const page = dataset.pageByKey.get('bbc-news-vs-fox-news') ?? dataset.pages[0]
       expect(page).toBeDefined()
