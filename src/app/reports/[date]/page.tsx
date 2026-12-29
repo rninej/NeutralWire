@@ -266,6 +266,13 @@ export function DailyReportView({ day }: { day: ReportDay }) {
           All daily reports
         </a>
         <a
+          href={`/date/${day.date}`}
+          data-report-date-archive
+          className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
+        >
+          Stories from this day
+        </a>
+        <a
           href="/compare"
           className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
         >

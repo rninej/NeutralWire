@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation'
 import type { FeedArticle } from '@/lib/news-aggregator'
 import { isUsefulSummary, isEditionRoundupText } from '@/lib/story-quality'
 import { dedupeTopic } from '@/lib/topic-dedupe'
-import { readStoryCompares, readStoryPage, readStoryPageIds, readStoryRelated } from '@/lib/story-page-data'
+import { readStoryCompares, readStoryMoreFromOutlet, readStoryPage, readStoryPageIds, readStoryRelated } from '@/lib/story-page-data'
 import { StoryCompareLinks } from '@/components/story-compare-links'
 import { getRating } from '@/lib/source-ratings'
 import { StaticBiasBar } from '@/components/bias-bar-static'
@@ -233,6 +233,7 @@ export default async function StoryPage({ params }: StoryProps) {
     shareUrl,
   )
   const relatedStories = readStoryRelated(id)
+  const moreFromOutlet = readStoryMoreFromOutlet(id, topic.articles || [])
   const storyComparePairs = readStoryCompares(id)
 
   return (
@@ -524,6 +525,34 @@ export default async function StoryPage({ params }: StoryProps) {
                       {utcDate(related.latestSeen)}
                     </span>
                   ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {/* ── More from the same outlet — links only. ── */}
+        {moreFromOutlet ? (
+          <section
+            data-more-from-outlet
+            aria-labelledby="more-from-outlet-heading"
+            className="mt-10"
+          >
+            <h2
+              id="more-from-outlet-heading"
+              className="text-lg font-extrabold tracking-tight"
+            >
+              More from {moreFromOutlet.outletName}
+            </h2>
+            <ul className="mt-3 space-y-1.5">
+              {moreFromOutlet.stories.map((story) => (
+                <li key={story.id}>
+                  <Link
+                    href={`/story/${encodeURIComponent(story.id)}/`}
+                    className="text-sm font-semibold leading-snug hover:underline"
+                  >
+                    {story.title}
+                  </Link>
                 </li>
               ))}
             </ul>

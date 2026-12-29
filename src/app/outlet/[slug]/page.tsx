@@ -8,9 +8,11 @@ import { STORY_PAGE_LIMIT, selectNewestStoryPages } from '@/lib/story-pages'
 import { SITE_NAME } from '@/lib/site'
 import {
   buildOutletFaq,
+  buildOutletGroupedStoriesFromList,
   buildOutletPageData,
   buildOutletStoryList,
   normalizeOutlets,
+  outletPageHref,
   OUTLET_EVIDENCE_PARTNER_THRESHOLD,
   OUTLET_LEANING_LABELS,
   RECENT_OUTLET_STORIES,
@@ -33,7 +35,7 @@ const SECTION_META = {
   right: { dot: 'bg-red-500', text: 'text-red-600 dark:text-red-400' },
 } as const
 
-function readOutletsAndStories(): { outlets: unknown; stories: unknown } {
+export function readOutletsAndStories(): { outlets: unknown; stories: unknown } {
   const openData = readStaticJson<OpenDataSource>('open-data.json')
   const openOutlets = Array.isArray(openData?.outlets) ? openData.outlets : []
   const outlets =
@@ -110,12 +112,15 @@ export function OutletPageView({
   data,
   comparePairs = [],
   reportDate = null,
+  page = 1,
 }: {
   data: OutletPageData
   comparePairs?: ComparePair[]
   reportDate?: string | null
+  page?: number
 }) {
   const meta = SECTION_META[data.leaning]
+  const grouped = buildOutletGroupedStoriesFromList(data.allStories ?? [], page)
   const evidence = data.evidence
   const topPairs = comparePairs.slice(0, 5)
   const faq = buildOutletFaq(data)
@@ -371,6 +376,97 @@ export function OutletPageView({
           Read how NeutralWire works
         </Link>
       </div>
+
+      {grouped.totalStories > 0 ? (
+        <section
+          data-outlet-story-groups
+          aria-labelledby="outlet-all-stories-heading"
+          className="mt-10"
+        >
+          <h2 id="outlet-all-stories-heading" className="mb-1 text-lg font-bold">
+            All stories from {data.name}
+          </h2>
+          <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
+            {grouped.totalStories}{' '}
+            {grouped.totalStories === 1 ? 'story' : 'stories'}, newest first,
+            grouped by day. Page {grouped.page} of {grouped.totalPages}.
+          </p>
+          <div className="space-y-5">
+            {grouped.groups.map((group) => (
+              <div
+                key={group.date || 'no-date'}
+                data-outlet-story-date={group.date || 'unknown'}
+              >
+                <h3 className="mb-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                  {group.humanDate}
+                </h3>
+                <ul className="divide-y divide-border rounded-lg border border-border">
+                  {group.stories.map((story) => (
+                    <li
+                      key={story.id}
+                      data-outlet-story={story.id}
+                      className="px-3 py-1.5 text-sm"
+                    >
+                      <Link
+                        href={`/story/${encodeURIComponent(story.id)}`}
+                        className="font-medium leading-snug hover:underline"
+                      >
+                        {story.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          {grouped.totalPages > 1 ? (
+            <nav
+              aria-label={`All stories from ${data.name} pages`}
+              data-outlet-pagination
+              className="mt-4 flex flex-wrap items-center gap-2 text-xs"
+            >
+              {grouped.page > 1 ? (
+                <Link
+                  href={outletPageHref(data.slug, grouped.page - 1)}
+                  rel="prev"
+                  className="rounded-md border border-border px-2.5 py-1 font-medium hover:bg-muted"
+                >
+                  Previous
+                </Link>
+              ) : null}
+              {Array.from({ length: grouped.totalPages }, (_, index) => index + 1).map(
+                (n) =>
+                  n === grouped.page ? (
+                    <span
+                      key={n}
+                      aria-current="page"
+                      className="rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground"
+                    >
+                      {n}
+                    </span>
+                  ) : (
+                    <Link
+                      key={n}
+                      href={outletPageHref(data.slug, n)}
+                      className="rounded-md border border-border px-2.5 py-1 text-xs font-medium hover:bg-muted"
+                    >
+                      {n}
+                    </Link>
+                  ),
+              )}
+              {grouped.page < grouped.totalPages ? (
+                <Link
+                  href={outletPageHref(data.slug, grouped.page + 1)}
+                  rel="next"
+                  className="rounded-md border border-border px-2.5 py-1 font-medium hover:bg-muted"
+                >
+                  Next
+                </Link>
+              ) : null}
+            </nav>
+          ) : null}
+        </section>
+      ) : null}
 
       <script
         type="application/ld+json"

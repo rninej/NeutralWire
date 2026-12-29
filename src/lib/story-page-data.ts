@@ -8,6 +8,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { TopicArticle } from '@/lib/news-aggregator'
+import {
+  readMoreFromOutlet,
+  type OutletStoryEntry,
+} from '@/lib/outlet-stories-data'
 
 const DATA_DIR = path.join(process.cwd(), 'public', 'data')
 const STORY_ID_RE = /^[A-Za-z0-9_-]+$/
@@ -178,4 +182,21 @@ export function readStoryRelated(id: string): RelatedStoryLink[] {
     }
   }
   return out
+}
+
+/**
+ * Newest 3 other stories from the story's first listed outlet. Used by the
+ * small "More from <outlet>" links block on every story page.
+ */
+export function readStoryMoreFromOutlet(
+  id: string,
+  articles: readonly { sourceId?: string | null; sourceName?: string | null }[],
+): { outletName: string; stories: OutletStoryEntry[] } | null {
+  if (!STORY_ID_RE.test(id) || !Array.isArray(articles)) return null
+  for (const article of articles) {
+    if (!article) continue
+    const found = readMoreFromOutlet(id, article.sourceId, article.sourceName)
+    if (found) return { outletName: found.outletName, stories: found.stories }
+  }
+  return null
 }

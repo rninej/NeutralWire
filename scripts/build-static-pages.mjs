@@ -317,6 +317,31 @@ function postprocess() {
     )
   console.log(`[pages-build] verified ${reportPages.length} report day pages`)
 
+  const dateArchiveFile = path.join(ROOT, 'public', 'data', 'date-archive.json')
+  if (!fs.existsSync(dateArchiveFile)) {
+    throw new Error('public/data/date-archive.json is missing')
+  }
+  const dateArchive = JSON.parse(fs.readFileSync(dateArchiveFile, 'utf8'))
+  const dateDays = (Array.isArray(dateArchive.days) ? dateArchive.days : [])
+    .map((day) => day?.date)
+    .filter((date) => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date))
+  const dateDir = path.join(OUT, 'date')
+  if (!fs.existsSync(path.join(dateDir, 'index.html'))) {
+    throw new Error('out/date/index.html is missing from the static export')
+  }
+  for (const date of dateDays) {
+    if (!fs.existsSync(path.join(dateDir, date, 'index.html'))) {
+      throw new Error(`out/date/${date}/index.html is missing from the static export`)
+    }
+    if (!sitemapLocs.includes(`https://neutralwire.org/date/${date}`)) {
+      throw new Error(`sitemap.xml is missing the date archive page /date/${date}`)
+    }
+  }
+  if (!sitemapLocs.includes('https://neutralwire.org/date')) {
+    throw new Error('sitemap.xml is missing /date')
+  }
+  console.log(`[pages-build] verified ${dateDays.length} dated archive pages`)
+
   const finalFiles = walkFiles(OUT)
   const totalBytes = finalFiles.reduce((sum, f) => sum + f.size, 0)
   const mib = (totalBytes / (1024 * 1024)).toFixed(1)

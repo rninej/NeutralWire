@@ -93,6 +93,9 @@ export default async function HomePage() {
             <Link href="/reports" className="hover:underline">
               Daily reports
             </Link>
+            <Link href="/date" className="hover:underline">
+              Date archive
+            </Link>
             <Link href="/compare" className="hover:underline">
               Compare
             </Link>

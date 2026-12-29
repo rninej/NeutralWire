@@ -11,6 +11,9 @@ import type { OutletLeaning } from './outlets-directory'
 
 export const RECENT_OUTLET_STORIES = 20
 
+/** Grouped outlet story list: compact pages, grouped by UTC day. */
+export const OUTLET_STORY_LIST_PER_PAGE = 50
+
 export interface OutletPageOutletInput {
   id?: unknown
   name?: unknown
@@ -50,6 +53,19 @@ export interface OutletFaqItem {
   answer: string
 }
 
+export interface OutletStoryGroup {
+  date: string | null
+  humanDate: string
+  stories: OutletStoryItem[]
+}
+
+export interface OutletGroupedStoriesPage {
+  page: number
+  totalPages: number
+  totalStories: number
+  groups: OutletStoryGroup[]
+}
+
 export interface OutletPageData {
   id: string
   name: string
@@ -60,6 +76,7 @@ export interface OutletPageData {
   country: string
   storyCount: number | null
   recentStories: OutletStoryItem[]
+  allStories: OutletStoryItem[]
   hasStoryCounts: boolean
   snapshotStoryCount: number
   evidence: OutletEvidence
@@ -152,6 +169,7 @@ export function getOutletBySlug(
     label: LEANING_LABELS[outlet.leaning],
     storyCount: null,
     recentStories: [],
+    allStories: [],
     hasStoryCounts: false,
     snapshotStoryCount: 0,
     evidence: emptyEvidence(),
@@ -360,10 +378,71 @@ export function buildOutletPageData(
   const base = getOutletBySlug(outlets, slug)
   if (!base) return null
   const list = buildOutletStoryList(base, stories, limit)
+  const all = buildOutletStoryList(base, stories, Number.MAX_SAFE_INTEGER)
   return {
     ...base,
     ...list,
+    allStories: all.recentStories,
     snapshotStoryCount: Array.isArray(stories) ? stories.length : 0,
     evidence: buildOutletEvidence(outlets, stories, base),
   }
+}
+
+function outletDateMeta(ms: number | null): { date: string | null; humanDate: string } {
+  if (ms === null || !Number.isFinite(ms)) {
+    return { date: null, humanDate: 'Date not in this snapshot' }
+  }
+  const d = new Date(ms)
+  if (Number.isNaN(d.getTime())) {
+    return { date: null, humanDate: 'Date not in this snapshot' }
+  }
+  return {
+    date: d.toISOString().slice(0, 10),
+    humanDate: d.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }),
+  }
+}
+
+/** Group an already-filtered newest-first outlet story list by UTC day. */
+export function buildOutletGroupedStoriesFromList(
+  all: readonly OutletStoryItem[],
+  page = 1,
+  perPage = OUTLET_STORY_LIST_PER_PAGE,
+): OutletGroupedStoriesPage {
+  const size = Math.max(1, Math.floor(Number(perPage) || OUTLET_STORY_LIST_PER_PAGE))
+  const totalPages = Math.max(1, Math.ceil(all.length / size))
+  const current = Math.min(Math.max(1, Math.floor(Number(page) || 1)), totalPages)
+  const slice = all.slice((current - 1) * size, current * size)
+  const groups: OutletStoryGroup[] = []
+  for (const story of slice) {
+    const meta = outletDateMeta(story.latestSeen)
+    let group = groups.find((g) => g.date === meta.date)
+    if (!group) {
+      group = { ...meta, stories: [] }
+      groups.push(group)
+    }
+    group.stories.push(story)
+  }
+  return { page: current, totalPages, totalStories: all.length, groups }
+}
+
+/** Group one outlet's stories by UTC day into compact numbered pages. */
+export function buildOutletGroupedStoriesPage(
+  outlet: Pick<OutletPageData, 'id' | 'name'>,
+  stories: unknown,
+  page = 1,
+  perPage = OUTLET_STORY_LIST_PER_PAGE,
+): OutletGroupedStoriesPage {
+  const all = buildOutletStoryList(outlet, stories, Number.MAX_SAFE_INTEGER).recentStories
+  return buildOutletGroupedStoriesFromList(all, page, perPage)
+}
+
+export function outletPageHref(slug: string, page: number): string {
+  const encoded = encodeURIComponent(slug)
+  const n = Number.isFinite(page) ? Math.max(1, Math.floor(page)) : 1
+  return n <= 1 ? `/outlet/${encoded}` : `/outlet/${encoded}/page/${n}`
 }
