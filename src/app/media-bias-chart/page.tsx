@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/no-prefetch-link'
 import { ArrowLeft, ExternalLink, Scale, Users } from 'lucide-react'
 import { NEWS_SOURCES } from '@/lib/news-sources'
 import {

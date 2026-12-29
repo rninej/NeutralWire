@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/no-prefetch-link'
 import { ArrowLeft, Check, ExternalLink, GitBranch, Puzzle, Scale } from 'lucide-react'
 import { SITE_NAME } from '@/lib/site'
 

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/no-prefetch-link'
 import { readStaticFlags } from '@/lib/static-data'
 import { VideoWatchProvider, VideoPreviewProvider } from '@/lib/video-watch'
 import { StarOnGitHub } from '@/components/star-on-github'

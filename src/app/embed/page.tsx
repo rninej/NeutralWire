@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/no-prefetch-link'
 import { ArrowLeft } from 'lucide-react'
 import { EmbedTool, type EmbedSuggestion } from '@/components/embed-tool'
 import { readStaticManifest, readStaticStory } from '@/lib/static-data'
