@@ -69,6 +69,9 @@ export default async function HomePage() {
             <Link href="/data" className="hover:underline">
               Open data
             </Link>
+            <Link href="/outlets" className="hover:underline">
+              Outlets
+            </Link>
             <StarOnGitHub />
           </div>
         </footer>
