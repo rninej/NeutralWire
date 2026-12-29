@@ -93,6 +93,10 @@ export default function OutletsPage() {
         <Link href="/data" className="underline">
           open data
         </Link>
+        . See the same list as a visual{' '}
+        <Link href="/media-bias-chart" className="underline">
+          media bias chart
+        </Link>
         .
       </P>
 

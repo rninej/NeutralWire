@@ -87,6 +87,12 @@ export function buildSitemapEntries(
     changeFrequency: 'weekly',
     priority: 0.8,
   })
+  entries.push({
+    url: `${base}/media-bias-chart`,
+    lastModified: now,
+    changeFrequency: 'weekly',
+    priority: 0.8,
+  })
 
   const seenOutlets = new Set<string>()
   for (const outlet of opts.outlets ?? []) {
