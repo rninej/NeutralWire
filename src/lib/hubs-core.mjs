@@ -7,6 +7,8 @@
  * inside scripts/build-open-data.mjs and unit tests.
  */
 
+import { splitPercentages } from './lean-split.mjs'
+
 export const HUB_SITE_URL = 'https://neutralwire.org'
 export const HUB_STORY_LIMIT = 10
 export const HUB_WIDEST_LIMIT = 5
@@ -157,10 +159,6 @@ function normalizeOutlets(openData) {
   return out
 }
 
-function leanPercent(count, total) {
-  return total > 0 ? Math.round((count / total) * 100) : 0
-}
-
 function spreadOf(counts) {
   return Math.max(...HUB_LEANS.map((lean) => counts?.[lean] || 0)) -
     Math.min(...HUB_LEANS.map((lean) => counts?.[lean] || 0))
@@ -276,14 +274,11 @@ function makeLeanSplit(stories, leanSets) {
       if (leans.has(lean)) counts[lean] += 1
     }
   }
-  const total = stories.length
+  const total = counts.left + counts.center + counts.right
   return {
     counts,
-    percents: {
-      left: leanPercent(counts.left, total),
-      center: leanPercent(counts.center, total),
-      right: leanPercent(counts.right, total),
-    },
+    total,
+    percents: splitPercentages(counts),
   }
 }
 

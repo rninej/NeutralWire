@@ -159,6 +159,11 @@ addFeedXmlFiles(path.join(ROOT, 'out', 'feed', 'compare'), '/feed/compare')
 addFeedXmlFiles(path.join(ROOT, 'out', 'feed', 'date'), '/feed/date')
 addFeedXmlFiles(path.join(ROOT, 'out', 'feed', 'country'), '/feed/country')
 
+// The method page explains the one lean-split rule used on every page.
+if (fs.existsSync(path.join(ROOT, 'out', 'method', 'index.html'))) {
+  urls.add(`${ORIGIN}/method`)
+}
+
 // Country and topic hubs are static output. Add both indexes and every hub
 // page so a new or changed hub is pinged after each refresh.
 for (const [dirName, indexName, prefix] of [

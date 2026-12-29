@@ -56,8 +56,13 @@ export function ReportsIndexView({ data }: { data: ReportsData }) {
       <p className="mb-4 max-w-3xl text-sm leading-relaxed text-muted-foreground">
         One page per day that has stories in the snapshot. Each page sums up how
         outlets covered that day&apos;s stories: the number of stories and
-        outlets, the split by outlet lean, and the 5 stories with the widest
-        spread across leans. New days are added by the normal refresh.
+        outlets, the share of story-lean mentions, and the 5 stories with the
+        widest spread across leans. New days are added by the normal refresh.
+        Splits add to 100 after rounding. Read{' '}
+        <a href="/method" className="font-semibold underline underline-offset-2">
+          How we count
+        </a>
+        .
       </p>
       <p className="mb-6 max-w-3xl text-xs leading-relaxed text-muted-foreground">
         These are snapshot counts, not a judgement about what is true or which

@@ -536,6 +536,87 @@ function postprocess() {
     `[pages-build] verified ${hubCountries.length} country hubs and ${hubTopics.length} topic hubs`,
   )
 
+  const methodPath = path.join(OUT, 'method', 'index.html')
+  if (!fs.existsSync(methodPath)) {
+    throw new Error('out/method/index.html is missing from the static export')
+  }
+  const methodHtml = fs.readFileSync(methodPath, 'utf8')
+  if (!methodHtml.includes('data-method-example')) {
+    throw new Error('out/method/index.html is missing the worked example')
+  }
+  if (!sitemapLocs.includes('https://neutralwire.org/method')) {
+    throw new Error('sitemap.xml is missing /method')
+  }
+  console.log('[pages-build] verified /method page and sitemap entry')
+
+  // Every split markup element must carry whole-number shares that add to 100
+  // (or 0/0/0 when there are no mentions). Fail the build on any bad split so
+  // a deployment can never publish broken maths.
+  const splitFailures = []
+  let splitTags = 0
+  let splitPages = 0
+  for (const f of walkFiles(OUT)) {
+    if (!f.rel.endsWith('.html')) continue
+    const rawHtml = fs.readFileSync(f.full, 'utf8')
+    const visible = rawHtml.replace(/<script\b[\s\S]*?<\/script>/gi, '')
+    if (!visible.includes('data-split-check') && !visible.includes('data-split="')) continue
+    const tags =
+      visible.match(/<[^>]*\b(?:data-split-check|data-split)="[^"]*"[^>]*>/g) || []
+    if (tags.length === 0) continue
+    splitPages += 1
+    for (const tag of tags) {
+      const attr = (name) => {
+        const match = tag.match(new RegExp(`${name}="([^"]*)"`))
+        return match ? match[1] : null
+      }
+      const compact = attr('data-split')
+      let total
+      let left
+      let center
+      let right
+      if (compact !== null) {
+        const parts = compact.split(',')
+        total = Number(parts[0])
+        left = Number(parts[1])
+        center = Number(parts[2])
+        right = Number(parts[3])
+      } else {
+        total = Number(attr('data-split-total'))
+        left = Number(attr('data-split-left-percent'))
+        center = Number(attr('data-split-center-percent'))
+        right = Number(attr('data-split-right-percent'))
+      }
+      splitTags += 1
+      const ok =
+        Number.isInteger(total) &&
+        Number.isInteger(left) &&
+        Number.isInteger(center) &&
+        Number.isInteger(right) &&
+        total >= 0 &&
+        left >= 0 &&
+        center >= 0 &&
+        right >= 0 &&
+        left <= 100 &&
+        center <= 100 &&
+        right <= 100 &&
+        (total === 0 ? left === 0 && center === 0 && right === 0 : left + center + right === 100)
+      if (!ok) {
+        splitFailures.push(`${f.rel}: total=${total} left=${left} center=${center} right=${right}`)
+      }
+    }
+  }
+  if (splitFailures.length > 0) {
+    throw new Error(
+      `split shares do not add to 100 on ${splitFailures.length} element(s): ${splitFailures.slice(0, 5).join('; ')}`,
+    )
+  }
+  if (splitTags === 0) {
+    throw new Error('no split markup was found in the static export')
+  }
+  console.log(
+    `[pages-build] verified ${splitTags} split elements on ${splitPages} pages all add to 100`,
+  )
+
   const finalFiles = walkFiles(OUT)
   const totalBytes = finalFiles.reduce((sum, f) => sum + f.size, 0)
   const mib = (totalBytes / (1024 * 1024)).toFixed(1)

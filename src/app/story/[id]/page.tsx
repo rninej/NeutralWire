@@ -9,6 +9,7 @@ import { readStoryCompares, readStoryMoreFromOutlet, readStoryPage, readStoryPag
 import { StoryCompareLinks } from '@/components/story-compare-links'
 import { getRating } from '@/lib/source-ratings'
 import { StaticBiasBar } from '@/components/bias-bar-static'
+import { splitPercentages } from '@/lib/lean-split.mjs'
 import { StorySummaryStatic } from '@/components/story-summary-static'
 import { ShareButtons } from '@/components/share-buttons'
 import { StoryExplanation, StoryShareAction } from '@/components/story-share'
@@ -218,10 +219,14 @@ export default async function StoryPage({ params }: StoryProps) {
   for (const a of topic.articles || []) {
     if (a?.leaning && a.leaning in byLean) byLean[a.leaning].push(a)
   }
+  const codeLeanCounts = {
+    left: topic.leanLeft || 0,
+    center: topic.leanCenter || 0,
+    right: topic.leanRight || 0,
+  }
   const leanTotal =
-    (topic.leanLeft || 0) + (topic.leanCenter || 0) + (topic.leanRight || 0)
-  const pct = (n: number) =>
-    leanTotal > 0 ? Math.round((n / leanTotal) * 100) : 0
+    codeLeanCounts.left + codeLeanCounts.center + codeLeanCounts.right
+  const leanPercents = splitPercentages(codeLeanCounts)
   const shareUrl = storyShareUrl(SITE_URL, id)
   const shareText = buildStoryShareText(
     {
@@ -337,20 +342,27 @@ export default async function StoryPage({ params }: StoryProps) {
 
         {/* ── Bias breakdown: the bar + percentage chips (the at-a-glance
             answer to "how split is the coverage?") ── */}
-        <section className="mt-8 rounded-2xl border border-border bg-muted/30 p-5">
+        <section
+          className="mt-8 rounded-2xl border border-border bg-muted/30 p-5"
+          data-split-check
+          data-split-total={leanTotal}
+          data-split-left-percent={leanPercents.left}
+          data-split-center-percent={leanPercents.center}
+          data-split-right-percent={leanPercents.right}
+        >
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
               How the spectrum splits
             </h2>
             <div className="flex items-center gap-1.5">
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${LEAN_META.left.chip}`}>
-                L {pct(topic.leanLeft || 0)}%
+                L {leanPercents.left}%
               </span>
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${LEAN_META.center.chip}`}>
-                C {pct(topic.leanCenter || 0)}%
+                C {leanPercents.center}%
               </span>
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${LEAN_META.right.chip}`}>
-                R {pct(topic.leanRight || 0)}%
+                R {leanPercents.right}%
               </span>
             </div>
           </div>
@@ -360,6 +372,13 @@ export default async function StoryPage({ params }: StoryProps) {
             right={topic.leanRight}
             showLabels
           />
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+            This bar is the share of outlets on this story in each lean.{' '}
+            <a href="/method" className="font-semibold underline underline-offset-2">
+              How we count
+            </a>
+            .
+          </p>
         </section>
 
         {/* ── Coverage panel — the NeutralWire core value: same story,
@@ -613,6 +632,7 @@ export default async function StoryPage({ params }: StoryProps) {
             <a href="/reports" className="hover:underline">Daily reports</a>
             <a href="/compare" className="hover:underline">Compare</a>
             <a href="/media-bias-chart" className="hover:underline">Media bias chart</a>
+            <a href="/method" className="hover:underline">How we count</a>
             <StarOnGitHub />
           </nav>
         </div>

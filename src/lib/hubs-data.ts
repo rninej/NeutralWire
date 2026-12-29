@@ -4,6 +4,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { splitPercentages } from './lean-split.mjs'
 
 const DATA_DIR = path.join(process.cwd(), 'public', 'data')
 
@@ -11,6 +12,7 @@ export type HubLean = 'left' | 'center' | 'right'
 
 export interface HubLeanSplit {
   counts: Record<HubLean, number>
+  total: number
   percents: Record<HubLean, number>
 }
 
@@ -76,6 +78,23 @@ function emptyCatalog(): HubCatalog {
   return { updatedAt: '', countries: [], topics: [] }
 }
 
+function normalizeHub<T extends HubBase>(hub: T): T {
+  const split = hub?.leanSplit
+  const counts = {
+    left: Number(split?.counts?.left) || 0,
+    center: Number(split?.counts?.center) || 0,
+    right: Number(split?.counts?.right) || 0,
+  }
+  return {
+    ...hub,
+    leanSplit: {
+      counts,
+      total: counts.left + counts.center + counts.right,
+      percents: splitPercentages(counts),
+    },
+  }
+}
+
 export function readHubCatalog(): HubCatalog {
   if (cached) return cached
   try {
@@ -87,8 +106,12 @@ export function readHubCatalog(): HubCatalog {
     const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<HubCatalog>
     cached = {
       updatedAt: typeof raw?.updatedAt === 'string' ? raw.updatedAt : '',
-      countries: Array.isArray(raw?.countries) ? raw.countries : [],
-      topics: Array.isArray(raw?.topics) ? raw.topics : [],
+      countries: Array.isArray(raw?.countries)
+        ? raw.countries.map((hub) => normalizeHub(hub))
+        : [],
+      topics: Array.isArray(raw?.topics)
+        ? raw.topics.map((hub) => normalizeHub(hub))
+        : [],
     }
   } catch {
     cached = emptyCatalog()

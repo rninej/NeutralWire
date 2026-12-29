@@ -3,6 +3,7 @@
 import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { plural } from '@/lib/plural'
+import { splitPercentages } from '@/lib/lean-split.mjs'
 
 interface BiasBarProps {
   left: number
@@ -18,9 +19,10 @@ const SEGMENT_TRANSITION = { duration: 0.6, ease: 'easeOut' as const }
 
 export function BiasBar({ left, center, right, showLabels = true, className }: BiasBarProps) {
   const total = left + center + right
-  const lPct = total === 0 ? 0 : Math.round((left / total) * 100)
-  const cPct = total === 0 ? 0 : Math.round((center / total) * 100)
-  const rPct = total === 0 ? 0 : Math.round((right / total) * 100)
+  const percents = splitPercentages({ left, center, right })
+  const lPct = percents.left
+  const cPct = percents.center
+  const rPct = percents.right
 
   // Segment descriptors — first/last VISIBLE segments get pill-rounded
   // outer ends (the bar itself no longer clips, so the rounding has to
@@ -34,7 +36,14 @@ export function BiasBar({ left, center, right, showLabels = true, className }: B
   const lastIdx = segs.reduce((acc, s, i) => (s.pct > 0 ? i : acc), -1)
 
   return (
-    <div className={cn('w-full', className)}>
+    <div
+      className={cn('w-full', className)}
+      data-split-check
+      data-split-total={total}
+      data-split-left-percent={lPct}
+      data-split-center-percent={cPct}
+      data-split-right-percent={rPct}
+    >
       {/* Labels overlaid INSIDE the thin bar to save vertical space.
           Shows PERCENTAGES (e.g. L42%) for every non-zero segment.
 

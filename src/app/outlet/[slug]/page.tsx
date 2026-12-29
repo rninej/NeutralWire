@@ -24,6 +24,7 @@ import type { ComparePair } from '@/lib/compare-pages'
 import { readCompareData } from '@/lib/compare-data'
 import { readReportsData } from '@/lib/reports-data'
 import { utcDateKey } from '@/lib/reports-core.mjs'
+import { splitPercentages } from '@/lib/lean-split.mjs'
 
 export const dynamic = 'force-static'
 export const dynamicParams = false
@@ -149,6 +150,14 @@ export function OutletPageView({
     data.storyCount === null
       ? `${data.name} is labelled ${data.label} by NeutralWire. Its story count is not in this snapshot.`
       : `${data.name} is labelled ${data.label} by NeutralWire. It has ${data.storyCount} ${data.storyCount === 1 ? 'story' : 'stories'} in our data, showing the most recent ${RECENT_OUTLET_STORIES}.`
+  const partnerLeanCounts = {
+    left: evidence.partnerLeans.left.storyCount,
+    center: evidence.partnerLeans.center.storyCount,
+    right: evidence.partnerLeans.right.storyCount,
+  }
+  const partnerLeanTotal =
+    partnerLeanCounts.left + partnerLeanCounts.center + partnerLeanCounts.right
+  const partnerLeanPercents = splitPercentages(partnerLeanCounts)
 
   return (
     <div className="mx-auto min-h-screen max-w-3xl px-4 py-10 lg:px-6">
@@ -236,13 +245,25 @@ export function OutletPageView({
         </p>
 
         <h3 className="mb-1 text-sm font-bold">
-          Share of its stories with partners in each lean
+          Share of partner-lean mentions
         </h3>
         <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
-          Partners are the other outlets in the same story group. A story can
-          have partners in more than one lean.
+          Partners are the other outlets in the same story group. Each story
+          adds one mention for each lean present among its partners. Stories
+          with no partner lean are left out. Shares add to 100 after rounding.{' '}
+          <Link href="/method" className="font-semibold underline underline-offset-2">
+            How we count
+          </Link>
+          .
         </p>
-        <div className="space-y-3">
+        <div
+          className="space-y-3"
+          data-split-check
+          data-split-total={partnerLeanTotal}
+          data-split-left-percent={partnerLeanPercents.left}
+          data-split-center-percent={partnerLeanPercents.center}
+          data-split-right-percent={partnerLeanPercents.right}
+        >
           {(['left', 'center', 'right'] as const).map((lean) => {
             const row = evidence.partnerLeans[lean]
             return (
@@ -258,7 +279,8 @@ export function OutletPageView({
                     <strong className="font-semibold text-foreground">
                       {row.sharePercent}%
                     </strong>{' '}
-                    of its stories ({row.storyCount} of {evidence.storyCount})
+                    of mentions ({row.storyCount}{' '}
+                    {row.storyCount === 1 ? 'mention' : 'mentions'})
                   </span>
                 </div>
                 <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">

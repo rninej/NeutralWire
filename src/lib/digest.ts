@@ -27,6 +27,7 @@ import { firebaseRead, firebaseWrite, firebasePatch, firebasePush } from '@/lib/
 import { callAI } from '@/lib/ai-providers'
 import { isUsefulSummary } from '@/lib/story-quality'
 import type { TopicArticle } from '@/lib/news-aggregator'
+import { splitPercentages } from './lean-split.mjs'
 import { readCustomFeed, getCustomTopicDef } from '@/lib/custom-topics'
 import {
   isSmartPersonalizationOn,
@@ -517,10 +518,12 @@ function renderDigestEmail(opts: {
     }`
 
   const biasPct = (s: TopicArticle) => {
-    const total = Math.max(1, s.leanLeft + s.leanCenter + s.leanRight)
-    const lPct = Math.round((s.leanLeft / total) * 100)
-    const cPct = Math.round((s.leanCenter / total) * 100)
-    return { lPct, cPct, rPct: Math.max(0, 100 - lPct - cPct) }
+    const percents = splitPercentages({
+      left: s.leanLeft,
+      center: s.leanCenter,
+      right: s.leanRight,
+    })
+    return { lPct: percents.left, cPct: percents.center, rPct: percents.right }
   }
   const biasBar = (s: TopicArticle, height: number): string => {
     const { lPct, cPct, rPct } = biasPct(s)

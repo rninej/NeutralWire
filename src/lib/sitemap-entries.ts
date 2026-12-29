@@ -64,6 +64,12 @@ export function buildSitemapEntries(
     priority: 0.5,
   })
   entries.push({
+    url: `${base}/method`,
+    lastModified: now,
+    changeFrequency: 'monthly',
+    priority: 0.6,
+  })
+  entries.push({
     url: `${base}/privacy`,
     changeFrequency: 'yearly',
     priority: 0.3,

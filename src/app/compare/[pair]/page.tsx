@@ -214,7 +214,12 @@ export function ComparePairView({ page }: { page: ComparePageData }) {
           </p>
           <p>
             Lean labels describe an outlet&apos;s general editorial stance, not
-            a single story. Outlets on all sides can report the same facts.
+            a single story. Outlets on all sides can report the same facts. For
+            the lean-split rule used across the site, read{' '}
+            <Link href="/method" className="font-semibold underline underline-offset-2">
+              How we count
+            </Link>
+            .
           </p>
         </div>
       </section>

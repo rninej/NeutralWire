@@ -100,6 +100,10 @@ export default async function HomeShell() {
         >
           <a href="/reports" className="underline">
             Daily coverage reports: how outlets split the news each day
+          </a>{' '}
+          ·{' '}
+          <a href="/method" className="underline">
+            How we count
           </a>
         </p>
       </VideoPreviewProvider>

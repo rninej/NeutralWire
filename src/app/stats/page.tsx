@@ -68,6 +68,17 @@ export default function StatsPage() {
             </Link>
             .
           </p>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            This page counts visits only. For the rule behind every left,
+            centre and right split on NeutralWire, read{' '}
+            <Link
+              href="/method"
+              className="font-semibold underline underline-offset-2"
+            >
+              How we count
+            </Link>
+            .
+          </p>
         </div>
 
         <p className="mt-6 text-xs text-muted-foreground">

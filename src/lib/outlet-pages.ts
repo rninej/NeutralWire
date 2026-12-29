@@ -7,6 +7,7 @@
  */
 
 import { buildOutletSlugs } from './outlet-slugs'
+import { splitPercentages } from './lean-split.mjs'
 import type { OutletLeaning } from './outlets-directory'
 
 export const RECENT_OUTLET_STORIES = 20
@@ -326,12 +327,16 @@ export function buildOutletEvidence(
     for (const lean of storyLeans) storiesWithPartnerLean[lean] += 1
   }
 
+  const mentionTotal =
+    storiesWithPartnerLean.left +
+    storiesWithPartnerLean.center +
+    storiesWithPartnerLean.right
+  const percents = splitPercentages(storiesWithPartnerLean)
   for (const lean of LEANS) {
     const count = storiesWithPartnerLean[lean]
     evidence.partnerLeans[lean] = {
       storyCount: count,
-      sharePercent:
-        evidence.storyCount > 0 ? Math.round((count / evidence.storyCount) * 100) : 0,
+      sharePercent: mentionTotal > 0 ? percents[lean] : 0,
     }
   }
   for (const count of partnerShared.values()) {

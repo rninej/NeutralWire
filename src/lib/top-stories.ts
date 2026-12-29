@@ -4,6 +4,8 @@ import {
   selectNewestStoryPages,
 } from './story-pages'
 
+import { splitPercentages } from './lean-split.mjs'
+
 export const HOME_TOP_STORIES = HOME_LATEST_STORY_LINKS
 
 export type StoryLean = 'left' | 'center' | 'right'
@@ -30,6 +32,7 @@ export interface TopStorySearchItem {
   outlets: string[]
   leans: StoryLean[]
   counts: StoryCounts
+  percents: StoryCounts
 }
 
 export interface TopStorySearchIndex {
@@ -163,6 +166,7 @@ export function buildTopStoriesSearchIndex(
       outlets: story.outlets,
       leans: story.leans,
       counts: story.counts,
+      percents: splitPercentages(story.counts),
     })),
   }
 }
@@ -196,8 +200,15 @@ export function buildTopStoriesSearchScript(): string {
     link.textContent = story.title || "";
     var split = document.createElement("span");
     split.className = "shrink-0 text-[11px] tabular-nums text-muted-foreground";
+    split.setAttribute("data-story-split", "");
     var counts = story.counts || {};
-    split.textContent = "Left " + (counts.left || 0) + " · Centre " + (counts.center || 0) + " · Right " + (counts.right || 0);
+    var left = Number(counts.left) > 0 ? Math.floor(Number(counts.left)) : 0;
+    var center = Number(counts.center) > 0 ? Math.floor(Number(counts.center)) : 0;
+    var right = Number(counts.right) > 0 ? Math.floor(Number(counts.right)) : 0;
+    var percents = story.percents || { left: 0, center: 0, right: 0 };
+    split.setAttribute("data-split", [left + center + right, percents.left, percents.center, percents.right].join(","));
+    split.textContent = "Left " + left + " · Centre " + center + " · Right " + right +
+      " (" + percents.left + "% · " + percents.center + "% · " + percents.right + "%)";
     li.appendChild(link);
     li.appendChild(split);
     return li;

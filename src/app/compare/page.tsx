@@ -119,7 +119,12 @@ export function CompareIndexView({ dataset }: { dataset: CompareDataset }) {
           This compares the snapshot of the last {dataset.snapshotStoryCount}{' '}
           stories. It is not a rating of either outlet. A pair is listed when
           both outlets have an article in at least {dataset.threshold} of the
-          same stories in this snapshot.
+          same stories in this snapshot. For the lean-split rule used across
+          the site, read{' '}
+          <Link href="/method" className="font-semibold underline underline-offset-2">
+            How we count
+          </Link>
+          .
         </p>
       </section>
 

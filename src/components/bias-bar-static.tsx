@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils'
 import { plural } from '@/lib/plural'
+import { splitPercentages } from '@/lib/lean-split.mjs'
 
 interface StaticBiasBarProps {
   left: number
@@ -22,9 +23,10 @@ export function StaticBiasBar({
   className,
 }: StaticBiasBarProps) {
   const total = left + center + right
-  const lPct = total === 0 ? 0 : Math.round((left / total) * 100)
-  const cPct = total === 0 ? 0 : Math.round((center / total) * 100)
-  const rPct = total === 0 ? 0 : Math.round((right / total) * 100)
+  const percents = splitPercentages({ left, center, right })
+  const lPct = percents.left
+  const cPct = percents.center
+  const rPct = percents.right
 
   const segs = [
     { pct: lPct, count: left, fill: 'bg-blue-500', title: `Left: ${lPct}% (${plural(left, 'source')})` },
@@ -35,7 +37,14 @@ export function StaticBiasBar({
   const lastIdx = segs.reduce((acc, s, i) => (s.pct > 0 ? i : acc), -1)
 
   return (
-    <div className={cn('w-full', className)}>
+    <div
+      className={cn('w-full', className)}
+      data-split-check
+      data-split-total={total}
+      data-split-left-percent={lPct}
+      data-split-center-percent={cPct}
+      data-split-right-percent={rPct}
+    >
       {showLabels ? (
         <div
           className="flex h-3.5 w-full rounded-full bg-muted"

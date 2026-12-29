@@ -98,6 +98,8 @@ export function buildBannerLayerSvg(): string {
  *
  * Returns null when there is no bar (total === 0) — same as before.
  */
+import { splitPercentages } from '@/lib/lean-split.mjs'
+
 export function buildBiasBarRegionSvg(
   leanLeft: number,
   leanCenter: number,
@@ -132,9 +134,14 @@ export function buildBiasBarRegionSvg(
   svg += `</g>`
 
   // Percentages drawn as SVG paths (same 7-segment digit style + sizes)
-  const lPct = Math.round((leanLeft / total) * 100)
-  const cPct = Math.round((leanCenter / total) * 100)
-  const rPct = Math.round((leanRight / total) * 100)
+  const percents = splitPercentages({
+    left: leanLeft,
+    center: leanCenter,
+    right: leanRight,
+  })
+  const lPct = percents.left
+  const cPct = percents.center
+  const rPct = percents.right
   const digitTopY = (BAR.height - 34) / 2 // was barY + (barHeight-34)/2 − barY
   if (leftW > 35) {
     svg += renderTextAsPaths(String(lPct), leftW / 2, digitTopY, 34, '#fff')
