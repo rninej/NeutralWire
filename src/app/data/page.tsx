@@ -66,6 +66,14 @@ export default function DataPage() {
         built when the site deploys, from the same data the story pages show.
       </p>
 
+      <P>
+        Want the list in one place? See every outlet on the{' '}
+        <Link href="/outlets" className="underline">
+          outlets page
+        </Link>
+        , grouped left, centre and right with story counts.
+      </P>
+
       <H2 icon={<Download className={SECTION_ICON} />}>Download</H2>
       <div className="mb-3 flex flex-wrap gap-3 text-sm">
         <a
