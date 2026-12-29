@@ -71,6 +71,30 @@ export interface StoryIndexItem {
   id: string
   title: string
   latestSeen: number | null
+  outlets?: string[]
+}
+
+function outletNames(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  const seen = new Set<string>()
+  const names: string[] = []
+  for (const item of raw) {
+    let name = ''
+    if (typeof item === 'string') {
+      name = item
+    } else if (item && typeof item === 'object') {
+      const obj = item as { name?: unknown; sourceName?: unknown }
+      if (typeof obj.name === 'string') name = obj.name
+      else if (typeof obj.sourceName === 'string') name = obj.sourceName
+    }
+    name = name.trim()
+    if (!name) continue
+    const key = name.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    names.push(name)
+  }
+  return names
 }
 
 /**
@@ -94,14 +118,24 @@ export function readStoryIndex(): StoryIndexItem[] {
   if (Array.isArray(openData?.stories)) {
     for (const raw of openData.stories) {
       if (!raw || typeof raw !== 'object') continue
-      const s = raw as { id?: unknown; title?: unknown; latestSeen?: unknown }
+      const s = raw as {
+        id?: unknown
+        title?: unknown
+        latestSeen?: unknown
+        outlets?: unknown
+      }
       const id = typeof s.id === 'string' ? s.id.trim() : ''
       if (!id || !/^[A-Za-z0-9_-]+$/.test(id) || seen.has(id)) continue
       if (allowed && !allowed.has(id)) continue
       const title = typeof s.title === 'string' ? s.title.trim() : ''
       if (!title) continue
       const n = Number(s.latestSeen)
-      out.push({ id, title, latestSeen: Number.isFinite(n) && n > 0 ? n : null })
+      out.push({
+        id,
+        title,
+        latestSeen: Number.isFinite(n) && n > 0 ? n : null,
+        outlets: outletNames(s.outlets),
+      })
       seen.add(id)
     }
   }
@@ -112,7 +146,13 @@ export function readStoryIndex(): StoryIndexItem[] {
     const title = story?.topic?.title?.trim() || ''
     if (!story || !title) continue
     const n = Number(story.topic.latestSeen)
-    out.push({ id, title, latestSeen: Number.isFinite(n) && n > 0 ? n : null })
+    const articles = (story.topic as { articles?: unknown }).articles
+    out.push({
+      id,
+      title,
+      latestSeen: Number.isFinite(n) && n > 0 ? n : null,
+      outlets: outletNames(articles),
+    })
     seen.add(id)
   }
 

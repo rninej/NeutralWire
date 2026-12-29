@@ -21,7 +21,7 @@ contains() { # haystack-file, needle
 }
 
 echo "── Core SEO surface"
-for path in robots.txt sitemap.xml news-sitemap.xml feed.xml manifest.json; do
+for path in robots.txt sitemap.xml news-sitemap.xml sitemap-index.xml feed.xml manifest.json; do
   code=$(curl -s -o "/tmp/nw-$path" -w '%{http_code}' "$BASE/$path")
   [ "$code" = "200" ]; check "/$path → 200 (got $code)" $?
 done
