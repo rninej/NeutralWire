@@ -1,0 +1,103 @@
+name: Send notifications
+
+# Sends due timezone push briefings and the email digest without a server.
+# The static site on GitHub Pages is untouched and Vercel is not used.
+#
+# ── cron-job.org setup ───────────────────────────────────────────────────
+# Create one cron-job.org job (POST) with these exact values:
+#
+#   URL:
+#     https://api.github.com/repos/rninej/NeutralWire/actions/workflows/notifications.yml/dispatches
+#
+#   Method: POST
+#   Schedule: every 30 minutes (the script only sends what is due and
+#             dedupes, so a second trigger in the same window is harmless)
+#
+#   Headers:
+#     Authorization: Bearer <FINE_GRAINED_GITHUB_TOKEN>
+#     Accept: application/vnd.github+json
+#     X-GitHub-Api-Version: 2022-11-28
+#     Content-Type: application/json
+#
+#   Body (real send):
+#     {"ref":"main","inputs":{"dry_run":"false","job":"all"}}
+#
+#   Body (dry run — prints payloads, sends nothing):
+#     {"ref":"main","inputs":{"dry_run":"true","job":"all"}}
+#
+# Fine-grained token the owner must create:
+#   GitHub → Settings → Developer settings → Personal access tokens →
+#   Fine-grained tokens → Generate new token
+#     Repository access: Only select repositories → rninej/NeutralWire
+#     Repository permissions: Actions → Read and write
+#   Keep the token only in cron-job.org's Authorization header. Never commit it.
+#
+# The workflow also has a 30-minute cron fallback below and a manual
+# workflow_dispatch trigger. If cron-job.org and the cron fallback fire
+# close together, the device sentSlotsToday marks and the global
+# notification-sent-history stop a double send.
+#
+# Actions secrets used (set in repository Settings → Secrets and variables →
+# Actions): FIREBASE_SERVICE_ACCOUNT, VAPID_PRIVATE_KEY, RESEND_API_KEY.
+# Optional: DIGEST_FROM_EMAIL (variable), GEMINI_API_KEY, GROQ_API_KEY,
+# OPENROUTER_API_KEY, NEXT_PUBLIC_SITE_URL (variable).
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Print payloads and digest details, send nothing'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+      job:
+        description: 'Which job to run'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - push
+          - digest
+  schedule:
+    # Fallback if cron-job.org is not set up yet. Runs every 30 minutes.
+    - cron: '*/30 * * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notifications
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    name: Send due push briefings and email digest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Send due notifications
+        env:
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          JOB: ${{ inputs.job || 'all' }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://neutralwire.org' }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          DIGEST_FROM_EMAIL: ${{ vars.DIGEST_FROM_EMAIL || '' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: npx --yes tsx scripts/send-notifications.ts
