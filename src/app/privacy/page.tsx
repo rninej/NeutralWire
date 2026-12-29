@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/no-prefetch-link'
 import { ArrowLeft, ShieldCheck, Database, Cpu, Server, Ban, Trash2, HeartHandshake } from 'lucide-react'
 
 export const metadata: Metadata = {
