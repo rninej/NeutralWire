@@ -115,7 +115,7 @@ function ToolName({ row }: { row: ToolRow }) {
       href={row.url}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 font-bold underline decoration-border underline-offset-2 hover:decoration-foreground"
+      className="inline-flex flex-wrap items-center gap-1 font-bold underline decoration-border underline-offset-2 hover:decoration-foreground"
     >
       {row.name}
       <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
@@ -156,11 +156,11 @@ export default function AlternativesPage() {
             Comparison of NeutralWire, Ground News, AllSides and Memeorandum
           </caption>
           <colgroup>
-            <col className="w-[11%]" />
+            <col className="w-[13%]" />
             <col className="w-[15%]" />
-            <col className="w-[15%]" />
+            <col className="w-[14%]" />
             <col className="w-[9%]" />
-            <col className="w-[16%]" />
+            <col className="w-[15%]" />
             <col className="w-[19%]" />
             <col className="w-[15%]" />
           </colgroup>
@@ -181,7 +181,7 @@ export default function AlternativesPage() {
                 key={row.name}
                 className="border-b border-border align-top last:border-0"
               >
-                <th scope="row" className="whitespace-nowrap px-3 py-3 text-left">
+                <th scope="row" className="px-3 py-3 text-left">
                   <ToolName row={row} />
                 </th>
                 <td className="px-3 py-3 leading-relaxed text-muted-foreground">{row.price}</td>
