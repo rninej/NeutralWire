@@ -82,6 +82,12 @@ export function buildSitemapEntries(
     changeFrequency: 'daily',
     priority: 0.8,
   })
+  entries.push({
+    url: `${base}/alternatives`,
+    lastModified: now,
+    changeFrequency: 'weekly',
+    priority: 0.8,
+  })
 
   for (const cat of opts.categories) {
     entries.push({
