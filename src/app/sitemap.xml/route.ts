@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { readStaticJson, readStoryIndex } from '@/lib/static-data'
+import { readStaticJson } from '@/lib/static-data'
+import { readBuiltStoryPages } from '@/lib/built-story-pages'
 import { NEWS_SOURCES } from '@/lib/news-sources'
 import { buildOutletSlugs } from '@/lib/outlet-slugs'
 import {
@@ -7,7 +8,6 @@ import {
   buildSitemapEntries,
   type SitemapStory,
 } from '@/lib/sitemap-entries'
-import { selectNewestStoryPages } from '@/lib/story-pages'
 
 /**
  * Sitemap: static pages + category pages + every built story page.
@@ -62,7 +62,7 @@ function outletSlugs(): { slug: string }[] {
 }
 
 function storyEntries(): SitemapStory[] {
-  return selectNewestStoryPages(readStoryIndex(), SITEMAP_STORY_LIMIT).map((story) => ({
+  return readBuiltStoryPages().slice(0, SITEMAP_STORY_LIMIT).map((story) => ({
     id: story.id,
     lastmod: story.latestSeen || undefined,
   }))
