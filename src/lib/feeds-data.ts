@@ -42,6 +42,11 @@ export interface DateFeedEntry extends BaseFeedEntry {
   humanDate: string
 }
 
+export interface WeekFeedEntry extends BaseFeedEntry {
+  key: string
+  humanRange: string
+}
+
 export interface CountryFeedEntry extends BaseFeedEntry {
   slug: string
   code: string
@@ -53,13 +58,14 @@ export interface FeedCatalog {
   outlets: OutletFeedEntry[]
   pairs: PairFeedEntry[]
   dates: DateFeedEntry[]
+  weeks: WeekFeedEntry[]
   countries: CountryFeedEntry[]
 }
 
 let cached: FeedCatalog | undefined
 
 function emptyCatalog(): FeedCatalog {
-  return { updatedAt: '', outlets: [], pairs: [], dates: [], countries: [] }
+  return { updatedAt: '', outlets: [], pairs: [], dates: [], weeks: [], countries: [] }
 }
 
 export function readFeedCatalog(): FeedCatalog {
@@ -76,6 +82,7 @@ export function readFeedCatalog(): FeedCatalog {
       outlets: Array.isArray(raw?.outlets) ? raw.outlets : [],
       pairs: Array.isArray(raw?.pairs) ? raw.pairs : [],
       dates: Array.isArray(raw?.dates) ? raw.dates : [],
+      weeks: Array.isArray(raw?.weeks) ? raw.weeks : [],
       countries: Array.isArray(raw?.countries) ? raw.countries : [],
     }
   } catch {
@@ -97,6 +104,11 @@ export function readPairFeed(param: string): PairFeedEntry | null {
 export function readDateFeed(param: string): DateFeedEntry | null {
   const date = param.replace(/\.xml$/i, '')
   return readFeedCatalog().dates.find((feed) => feed.date === date) || null
+}
+
+export function readWeekFeed(param: string): WeekFeedEntry | null {
+  const key = param.replace(/\.xml$/i, '')
+  return readFeedCatalog().weeks.find((feed) => feed.key === key) || null
 }
 
 export function readCountryFeed(param: string): CountryFeedEntry | null {

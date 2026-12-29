@@ -11,7 +11,7 @@ export const dynamic = 'force-static'
 export const metadata: Metadata = {
   title: 'Visit Count — NeutralWire',
   description:
-    'How many visits NeutralWire gets this month and today. A cookie-free, privacy-friendly counter with no personal data.',
+    'How many visits NeutralWire gets this month, in the last 7 days and today. A cookie-free, privacy-friendly counter with no personal data.',
   alternates: { canonical: '/stats' },
 }
 

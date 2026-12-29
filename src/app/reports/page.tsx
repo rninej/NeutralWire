@@ -58,7 +58,7 @@ export function ReportsIndexView({ data }: { data: ReportsData }) {
         outlets covered that day&apos;s stories: the number of stories and
         outlets, the share of story-lean mentions, and the 5 stories with the
         widest spread across leans. New days are added by the normal refresh.
-        Splits add to 100 after rounding. Read{' '}
+        See the <a href="/week" className="font-semibold underline underline-offset-2">weekly reports</a> for seven-day totals. Splits add to 100 after rounding. Read{' '}
         <a href="/method" className="font-semibold underline underline-offset-2">
           How we count
         </a>
@@ -97,6 +97,12 @@ export function ReportsIndexView({ data }: { data: ReportsData }) {
       )}
 
       <div className="mt-8 flex flex-wrap gap-3 text-sm">
+        <a
+          href="/week"
+          className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
+        >
+          Weekly reports
+        </a>
         <a
           href="/date"
           className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"

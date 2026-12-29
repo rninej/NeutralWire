@@ -45,6 +45,8 @@ export function isStaticContentPage(rel) {
     /^compare\/[^/]+\/index\.html$/.test(rel) ||
     rel === 'reports/index.html' ||
     /^reports\/\d{4}-\d{2}-\d{2}\/index\.html$/.test(rel) ||
+    rel === 'week/index.html' ||
+    /^week\/\d{4}-W\d{2}\/index\.html$/.test(rel) ||
     rel === 'date/index.html' ||
     /^date\/\d{4}-\d{2}-\d{2}\/index\.html$/.test(rel) ||
     rel === 'embed/docs/index.html' ||

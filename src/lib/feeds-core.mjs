@@ -100,6 +100,7 @@ export function buildFeedCatalog(openData, opts = {}) {
   const fallbackDate = Date.parse(updatedAt) || Date.now()
   const outletStories = opts.outletStories || {}
   const dateArchive = opts.dateArchive || {}
+  const weeklyReports = opts.weeklyReports || {}
   const compareIds = Array.isArray(opts.compareIds) ? opts.compareIds : []
 
   const storyById = new Map()
@@ -273,7 +274,34 @@ export function buildFeedCatalog(openData, opts = {}) {
       }
     })
 
-  return { updatedAt, outlets, pairs, dates }
+  const weekRows = Array.isArray(weeklyReports?.weeks) ? weeklyReports.weeks : []
+  const weeks = weekRows
+    .filter((week) => week && /^\d{4}-W\d{2}$/.test(str(week.key)))
+    .map((week) => {
+      const key = str(week.key)
+      const humanRange = str(week.humanRange) || key
+      const items = (Array.isArray(week.stories) ? week.stories : [])
+        .filter((story) => story && str(story.id) && str(story.title))
+        .map((story) => ({
+          id: str(story.id),
+          title: str(story.title),
+          latestSeen: timestamp(story.latestSeen) ?? fallbackDate,
+          description: storyDescription(story),
+        }))
+      return {
+        key,
+        humanRange,
+        pagePath: `/week/${key}`,
+        feedPath: `/feed/week/${key}.xml`,
+        title: `NeutralWire — Week ${key} coverage (${humanRange})`,
+        description: `Seven-day weekly report for ${humanRange}: ${Number(week.storyCount) || 0} stories from ${Number(week.outletCount) || 0} outlets on NeutralWire.`,
+        count: items.length,
+        items,
+      }
+    })
+    .filter((week) => week.items.length > 0)
+
+  return { updatedAt, outlets, pairs, dates, weeks }
 }
 
 export function xmlEscape(value) {
