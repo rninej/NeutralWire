@@ -70,7 +70,7 @@ export default function OutletsPage() {
     <div className="mx-auto min-h-screen max-w-3xl px-4 py-10 lg:px-6">
       <Link
         href="/"
-        className="mb-8 inline-flex items-center gap-2 text-sm text-muted-foreground hover:underline"
+        className="nw-tap mb-8 inline-flex items-center gap-2 text-sm text-muted-foreground hover:underline"
       >
         <ArrowLeft className="h-4 w-4" />
         Back to the stories
@@ -216,19 +216,19 @@ export default function OutletsPage() {
         <div className="flex flex-wrap gap-3 text-sm">
           <Link
             href="/"
-            className="rounded-md bg-primary px-3 py-2 font-semibold text-primary-foreground hover:opacity-90"
+            className="nw-tap justify-center rounded-md bg-primary px-3 py-2 font-semibold text-primary-foreground hover:opacity-90"
           >
             Open today&apos;s stories
           </Link>
           <Link
             href="/reports"
-            className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
+            className="nw-tap justify-center rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
           >
             Daily reports
           </Link>
           <Link
             href="/data"
-            className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
+            className="nw-tap justify-center gap-2 rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
           >
             <Database className="h-4 w-4" aria-hidden />
             Open data

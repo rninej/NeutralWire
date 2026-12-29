@@ -1711,72 +1711,68 @@ html:not(.high-contrast):not(.high-contrast-dark) :where(a, button, input, selec
   outline-offset: 2px !important;
 }
 
-/* ── Mobile readability + touch targets (390 px phones) ──
-   Desktop styles stay unchanged. On <=640px body copy is at least 16px
-   and every control/link has a 44px touch target. */
+/* ── Mobile touch targets (390 px phones) ──
+   Desktop styles stay unchanged. On <=640px only real tap controls get a
+   44px touch target: header buttons/links, nav and topic chips, search,
+   share buttons, dialog controls, form fields and .nw-tap controls. Inline
+   links, bylines, captions, chips and footer links keep their normal type
+   scale and flow. */
 @media (max-width: 640px) {
-  body p,
-  body li {
+  /* Real body copy keeps a 16px floor. Meta, captions, chips, labels and
+     footnote lines keep the normal type scale. */
+  [data-story-explanation] {
     font-size: 16px !important;
-    line-height: 1.55;
   }
-  main button,
-  main [role='button'],
+
+  /* Primary controls: at least 44px tall and wide. */
   header button,
-  footer button,
-  nav button,
-  main input,
-  header input {
+  header [role='button'],
+  header a[href],
+  header input,
+  header select,
+  header textarea,
+  [data-cat],
+  button[aria-label='Search'],
+  button[aria-label='Search news'],
+  button[aria-label='Close search'],
+  button[aria-label='Clear search'],
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea,
+  [data-nw-story-share],
+  main section[aria-label='Share this story'] a[href],
+  main section[aria-label='Share this story'] button,
+  [role='dialog'] button:not(.nw-inline),
+  [role='dialog'] [role='button'],
+  [role='dialog'] input:not([type='checkbox']):not([type='radio']),
+  [role='dialog'] select,
+  [role='dialog'] textarea,
+  .nw-tap {
     min-height: 44px;
     min-width: 44px;
   }
-  main a[href],
   header a[href],
-  footer a[href],
-  nav a[href] {
-    min-height: 44px;
-    min-width: 44px;
-  }
-  header a[href],
-  footer a[href],
-  nav a[href],
-  main a[href]:not(p a) {
+  .nw-tap {
     display: inline-flex;
     align-items: center;
   }
-  /* Compact card pills use scale-95 on desktop; on phones keep them at
-     1:1 so the Sources/Share buttons stay a full 44 px tall. */
-  main .scale-95 {
-    scale: 1 !important;
+  /* Card Sources/Share pill: keep the compact desktop look (scale-95 on
+     compact cards). Each sub-button gets a larger transparent hit area
+     instead of a taller visual pill. */
+  main .nw-sources-pill button {
+    position: relative;
+    min-height: 0;
+    min-width: 0;
   }
-  body p a[href],
-  body li p a[href] {
-    display: inline-block;
-    min-width: 44px;
-    padding-top: 12px;
-    padding-bottom: 12px;
-    margin-top: -12px;
-    margin-bottom: -12px;
+  main .nw-sources-pill button::after {
+    content: '';
+    position: absolute;
+    inset: -12px -10px;
   }
   a[href='#main-content']:focus {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-  }
-  /* Portaled and sibling controls (cookie banner, install hint, footer
-     links) sit outside main/header/footer, so cover them globally too. */
-  body a[href],
-  body button,
-  body [role='button'],
-  body input,
-  body select,
-  body textarea {
-    min-height: 44px;
-    min-width: 44px;
-  }
-  body a[href]:not(p a) {
-    display: inline-flex;
-    align-items: center;
   }
   a[href='#main-content']:not(:focus) {
     min-height: 0;

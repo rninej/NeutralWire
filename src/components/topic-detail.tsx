@@ -915,7 +915,7 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
                 sourcesEl.scrollIntoView({ behavior: 'smooth', block: 'start' })
               }
             }}
-            className="ml-auto text-xs font-medium text-foreground underline-offset-2 hover:underline"
+            className="nw-inline ml-auto text-xs font-medium text-foreground underline-offset-2 hover:underline"
           >
             View sources
           </button>
