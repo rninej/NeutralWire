@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import type { TopicArticle, FeedArticle } from '@/lib/news-aggregator'
@@ -7,6 +8,8 @@ import { plainSummaryText, isTemplateSummary } from '@/lib/summary-sections'
 import { dedupeTopic } from '@/lib/topic-dedupe'
 import { readStaticStory, readStaticManifest } from '@/lib/static-data'
 import { getRating } from '@/lib/source-ratings'
+import { NEWS_SOURCES } from '@/lib/news-sources'
+import { buildOutletSlugLookup } from '@/lib/outlet-slugs'
 import { BiasBar } from '@/components/bias-bar'
 import { StorySummaryLive } from '@/components/story-summary-live'
 import { ShareButtons } from '@/components/share-buttons'
@@ -74,6 +77,22 @@ export const revalidate = false
 export function generateStaticParams() {
   const ids = readStaticManifest().storyIds || []
   return ids.slice(0, 2000).map((id) => ({ id }))
+}
+
+const OUTLET_SLUGS = buildOutletSlugLookup(NEWS_SOURCES)
+
+function outletPageSlug(sourceId?: string, sourceName?: string): string | null {
+  const id = (sourceId || '').toLowerCase().trim()
+  if (id) {
+    const byId = OUTLET_SLUGS.byId.get(id)
+    if (byId) return byId
+  }
+  const name = (sourceName || '').toLowerCase().replace(/\s+/g, ' ').trim()
+  if (name) {
+    const byName = OUTLET_SLUGS.byName.get(name)
+    if (byName) return byName
+  }
+  return null
 }
 
 let storyMemo: { id: string; value: ReturnType<typeof readStaticStory> } | null = null
@@ -491,15 +510,28 @@ export default async function StoryPage({ params }: StoryProps) {
                           >
                             {outletInitial(a.sourceName)}
                           </span>
-                          <span
-                            className="truncate text-xs font-semibold"
-                            title={
-                              getRating(a.sourceName || a.sourceId || '')?.explanation ||
-                              'Label shows the outlet\'s general editorial lean, not the facts of this story.'
-                            }
-                          >
-                            {a.sourceName || 'Outlet'}
-                          </span>
+                          {outletPageSlug(a.sourceId, a.sourceName) ? (
+                            <Link
+                              href={`/outlet/${outletPageSlug(a.sourceId, a.sourceName)}`}
+                              className="truncate text-xs font-semibold hover:underline"
+                              title={
+                                getRating(a.sourceName || a.sourceId || '')?.explanation ||
+                                'Label shows the outlet\'s general editorial lean, not the facts of this story.'
+                              }
+                            >
+                              {a.sourceName || 'Outlet'}
+                            </Link>
+                          ) : (
+                            <span
+                              className="truncate text-xs font-semibold"
+                              title={
+                                getRating(a.sourceName || a.sourceId || '')?.explanation ||
+                                'Label shows the outlet\'s general editorial lean, not the facts of this story.'
+                              }
+                            >
+                              {a.sourceName || 'Outlet'}
+                            </span>
+                          )}
                           {a.iso ? (
                             <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
                               {utcDate(a.iso)}

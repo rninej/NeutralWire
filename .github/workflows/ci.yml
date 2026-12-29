@@ -48,7 +48,7 @@ jobs:
             curl -sf http://localhost:3000/robots.txt >/dev/null && break
             sleep 1
           done
-          for path in robots.txt sitemap.xml news-sitemap.xml feed.xml feed.json manifest.json stats api/stats data data/open-data.json free-ground-news-alternative compare-left-centre-right-news alternatives outlets; do
+          for path in robots.txt sitemap.xml news-sitemap.xml feed.xml feed.json manifest.json stats api/stats data data/open-data.json free-ground-news-alternative compare-left-centre-right-news alternatives outlets outlet/bbc-news; do
             echo "── /$path"
             curl -s -o /dev/null -w '%{http_code}\n' "http://localhost:3000/$path"
           done

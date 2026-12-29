@@ -7,6 +7,8 @@
  * grouping can be unit-tested with bun test.
  */
 
+import { buildOutletSlugs } from './outlet-slugs'
+
 export type OutletLeaning = 'left' | 'center' | 'right'
 
 export interface DirectoryOutletInput {
@@ -25,6 +27,7 @@ export interface DirectoryStoryInput {
 export interface DirectoryOutlet {
   id: string
   name: string
+  slug: string
   leaning: OutletLeaning
   homepage: string
   country: string
@@ -101,11 +104,13 @@ export function buildOutletDirectory(opts: {
   }
 
   const seen = new Set<string>()
-  const grouped: Record<OutletLeaning, DirectoryOutlet[]> = {
-    left: [],
-    center: [],
-    right: [],
-  }
+  const tracked: {
+    id: string
+    name: string
+    leaning: OutletLeaning
+    homepage: string
+    country: string
+  }[] = []
 
   for (const source of outletInputs) {
     if (!source || typeof source !== 'object') continue
@@ -120,11 +125,27 @@ export function buildOutletDirectory(opts: {
     const leaning = normalizeLeaning(source.rating ?? source.leaning)
     if (!leaning) continue
     seen.add(key)
+    tracked.push({
+      id,
+      name,
+      leaning,
+      homepage: str(source.homepage),
+      country: str(source.country),
+    })
+  }
 
+  const slugs = buildOutletSlugs(tracked)
+  const grouped: Record<OutletLeaning, DirectoryOutlet[]> = {
+    left: [],
+    center: [],
+    right: [],
+  }
+
+  for (const outlet of tracked) {
     let storyCount: number | null = null
     if (storyOutletKeys.length > 0) {
-      const idKey = `id:${key}`
-      const nameKey = `name:${normalizeName(name)}`
+      const idKey = `id:${outlet.id.toLowerCase()}`
+      const nameKey = `name:${normalizeName(outlet.name)}`
       let count = 0
       for (const keys of storyOutletKeys) {
         if (keys.has(idKey) || keys.has(nameKey)) count += 1
@@ -134,12 +155,9 @@ export function buildOutletDirectory(opts: {
       storyCount = 0
     }
 
-    grouped[leaning].push({
-      id,
-      name,
-      leaning,
-      homepage: str(source.homepage),
-      country: str(source.country),
+    grouped[outlet.leaning].push({
+      ...outlet,
+      slug: slugs.get(outlet.id) ?? outlet.id.toLowerCase(),
       storyCount,
     })
   }
