@@ -214,6 +214,31 @@ describe('filterArticlesByFit', () => {
     expect(out.leanCenter).toBe(2)
   })
 
+  test('rejects a transitive weak match such as the NYT Guatemala visas item in the trade truce story', () => {
+    const title = 'US and China agree to extend trade truce by six months'
+    const articles = [
+      { sourceName: 'BBC News', title, leaning: 'center' },
+      {
+        sourceName: 'The Hindu',
+        title: 'Trump administration says the U.S. and China have agreed to extend their trade truce for 6 months',
+        leaning: 'center',
+      },
+      {
+        sourceName: 'The New York Times',
+        title: 'Trump Administration Pulls the Visas of Several Guatemalan Politicians',
+        leaning: 'center',
+      },
+    ]
+    const result = filterArticlesByFit(title, articles)
+    expect(result.articles.map((a: { sourceName: string }) => a.sourceName)).toEqual([
+      'BBC News',
+      'The Hindu',
+    ])
+    expect(result.rejected.map((r: { article: { sourceName: string } }) => r.article.sourceName)).toEqual([
+      'The New York Times',
+    ])
+  })
+
   test('always keeps the title-bearing article and does not drop an outlet card', () => {
     const title = 'Spain sending troops as thousands enter enclave of Ceuta from Morocco'
     const articles = [

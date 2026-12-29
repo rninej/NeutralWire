@@ -569,7 +569,18 @@ export function filterArticlesByFit(topicTitle, articles) {
       if (!fit.ok) {
         for (const keptTitle of keptTitles) {
           const memberFit = checkHeadlineFit(keptTitle, articleTitle)
-          if (memberFit.ok) {
+          // A transitive match must rest on real evidence (named entity,
+          // number, 2+ specific content words or exact title), not one
+          // generic word like "administration" with low Jaccard. Otherwise
+          // an unrelated headline can ride a kept headline into the story
+          // (for example the NYT Guatemala visas item in the US-China
+          // trade truce story).
+          const strongMemberMatch =
+            memberFit.reason === 'exact_title' ||
+            memberFit.sharedEntities.length > 0 ||
+            memberFit.sharedNumbers.length > 0 ||
+            memberFit.sharedContent.length >= 2
+          if (memberFit.ok && strongMemberMatch) {
             fit = memberFit
             matchedAgainst = 'story_member'
             break
