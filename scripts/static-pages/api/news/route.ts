@@ -26,7 +26,13 @@ interface StaticRoom {
  */
 export async function GET() {
   const room = readStaticJson<StaticRoom>('news/top.json')
-  const topics = Array.isArray(room?.topics) ? room!.topics : []
+  // The home feed only needs card metadata; per-story articles come from
+  // /data/stories/<id>.json when a story is opened. Keep this response small.
+  const topics = (Array.isArray(room?.topics) ? room!.topics : []).map((topic) => {
+    if (!topic || typeof topic !== 'object') return topic
+    const { articles: _articles, ...slim } = topic as Record<string, unknown>
+    return slim
+  })
   return NextResponse.json(
     {
       category: room?.category || 'top',

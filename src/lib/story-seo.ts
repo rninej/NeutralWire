@@ -6,8 +6,7 @@ import type { Metadata } from 'next'
 import type { TopicArticle } from '@/lib/news-aggregator'
 import { isUsefulSummary } from '@/lib/story-quality'
 import { plainSummaryText } from '@/lib/summary-sections'
-import { NEWS_SOURCES } from '@/lib/news-sources'
-import { buildOutletSlugLookup } from '@/lib/outlet-slugs'
+import { outletSlugForSource } from '@/lib/outlet-slugs'
 import { storyCardPath } from '@/lib/share-card'
 import {
   SITE_URL,
@@ -17,24 +16,17 @@ import {
   heroImageForUrl,
 } from '@/lib/site'
 
-const OUTLET_SLUGS = buildOutletSlugLookup(NEWS_SOURCES)
-
 export function storyCanonicalUrl(id: string): string {
   return `${SITE_URL}/story/${encodeURIComponent(id)}`
 }
 
+/**
+ * Outlet slug for a story's source, without importing the full outlet registry.
+ * Slugs are derived from the outlet name; the four names that appear twice in
+ * the registry get their deterministic legacy-id suffix.
+ */
 export function outletPageSlug(sourceId?: string, sourceName?: string): string | null {
-  const id = (sourceId || '').toLowerCase().trim()
-  if (id) {
-    const byId = OUTLET_SLUGS.byId.get(id)
-    if (byId) return byId
-  }
-  const name = (sourceName || '').toLowerCase().replace(/\s+/g, ' ').trim()
-  if (name) {
-    const byName = OUTLET_SLUGS.byName.get(name)
-    if (byName) return byName
-  }
-  return null
+  return outletSlugForSource(sourceId, sourceName)
 }
 
 function storyIso(ts?: number): string {
