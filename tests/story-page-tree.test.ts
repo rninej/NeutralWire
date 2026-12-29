@@ -91,11 +91,13 @@ describe('static content page transform', () => {
     expect(out).not.toContain('chunks/main.js')
   })
 
-  test('applies to story, outlet and media bias chart HTML only', () => {
+  test('applies only to server-rendered content HTML', () => {
     expect(isStaticContentPage('story/aobudax/index.html')).toBe(true)
     expect(isStaticContentPage('outlet/bbc-news/index.html')).toBe(true)
     expect(isStaticContentPage('media-bias-chart/index.html')).toBe(true)
+    expect(isStaticContentPage('embed/docs/index.html')).toBe(true)
     expect(isStaticContentPage('index.html')).toBe(false)
     expect(isStaticContentPage('outlets/index.html')).toBe(false)
+    expect(isStaticContentPage('embed/index.html')).toBe(false)
   })
 })

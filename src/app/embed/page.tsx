@@ -55,6 +55,13 @@ export default function EmbedPage() {
       <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
         Free to use. Keep the attribution link. No tracking.
       </p>
+      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+        Need examples or a snippet builder for a story URL? Read the{' '}
+        <Link href="/embed/docs" className="underline">
+          embed docs for publishers
+        </Link>
+        .
+      </p>
     </div>
   )
 }

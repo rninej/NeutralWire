@@ -122,14 +122,15 @@ describe('/embed snippet', () => {
   })
 })
 
-describe('sitemap embed exclusion', () => {
-  test('sitemap does not include embed URLs', () => {
+describe('sitemap embed URLs', () => {
+  test('sitemap lists embed docs but not embed story URLs', () => {
     const entries = buildSitemapEntries('https://neutralwire.org', {
       categories: ['top', 'world'],
       stories: [{ id: 's1' }, { id: 's2' }],
     })
     expect(entries.length).toBeGreaterThan(0)
-    expect(entries.some((e) => e.url.includes('/embed'))).toBe(false)
+    expect(entries.map((e) => e.url)).toContain('https://neutralwire.org/embed/docs')
+    expect(entries.some((e) => e.url.includes('/embed/story/'))).toBe(false)
     expect(entries.map((e) => e.url)).not.toContain('https://neutralwire.org/embed')
   })
 })
