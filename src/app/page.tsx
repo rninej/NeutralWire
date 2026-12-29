@@ -73,6 +73,14 @@ export default async function HomePage() {
         <FeedFailureNotice />
         <LatestStoryLinks />
         <CompareStrip pairs={readCompareData().pairs} />
+        <p
+          data-home-reports-link
+          className="mx-auto max-w-[1440px] px-4 pb-8 text-xs font-semibold lg:px-6"
+        >
+          <Link href="/reports" className="underline">
+            Daily coverage reports: how outlets split the news each day
+          </Link>
+        </p>
         {/* Quiet second row of the site footer: open data and GitHub star. */}
         <footer className="-mt-2 bg-muted/30 pb-4">
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-center gap-3 px-4 text-center text-xs text-muted-foreground lg:px-6">
@@ -81,6 +89,9 @@ export default async function HomePage() {
             </Link>
             <Link href="/outlets" className="hover:underline">
               Outlets
+            </Link>
+            <Link href="/reports" className="hover:underline">
+              Daily reports
             </Link>
             <Link href="/compare" className="hover:underline">
               Compare

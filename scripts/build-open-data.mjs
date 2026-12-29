@@ -10,6 +10,7 @@ import path from 'node:path'
 import { buildOpenData, parseNewsSources } from '../src/lib/open-data-core.mjs'
 import { buildRelatedStories } from '../src/lib/story-related.mjs'
 import { buildStoryCompares } from '../src/lib/compare-story-core.mjs'
+import { buildDailyReports } from '../src/lib/reports-core.mjs'
 
 const ROOT = process.cwd()
 const DATA_DIR = path.join(ROOT, 'public', 'data')
@@ -73,11 +74,33 @@ function main() {
     })
     .slice(0, PAGE_LIMIT)
     .map((s) => s.id)
+  // Daily coverage reports for the last 30 days. Top stories from a report
+  // day may be older than the newest 1000 story pages, so add their ids as
+  // extra story pages below; every report story link then resolves.
+  const reports = buildDailyReports(openData)
+  fs.writeFileSync(
+    path.join(DATA_DIR, 'reports.json'),
+    JSON.stringify({ updatedAt: new Date().toISOString(), days: reports.days }),
+  )
+  console.log(`[open-data] wrote ${reports.days.length} daily report day pages to public/data/reports.json`)
+
+  const reportStoryIds = []
+  for (const day of reports.days) {
+    for (const story of day.topStories) {
+      if (!reportStoryIds.includes(story.id)) reportStoryIds.push(story.id)
+    }
+  }
+  const allPageIds = [...storyIds]
+  for (const id of reportStoryIds) {
+    if (!allPageIds.includes(id)) allPageIds.push(id)
+  }
   fs.writeFileSync(
     path.join(DATA_DIR, 'story-pages.json'),
-    JSON.stringify({ updatedAt: new Date().toISOString(), storyIds }),
+    JSON.stringify({ updatedAt: new Date().toISOString(), storyIds: allPageIds }),
   )
-  console.log(`[open-data] wrote ${storyIds.length} story-page ids to public/data/story-pages.json`)
+  console.log(
+    `[open-data] wrote ${allPageIds.length} story-page ids (${allPageIds.length - storyIds.length} report top stories) to public/data/story-pages.json`,
+  )
 
   // Related story links: built only from the story ids that become static
   // story pages, so every related link resolves to a real page (never 404).

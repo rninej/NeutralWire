@@ -86,12 +86,27 @@ if (fs.existsSync(compareDir)) {
   }
 }
 
+// Daily coverage reports are also static output. Add the /reports archive and
+// every built day page so a new day is pinged after each refresh.
+const reportsDir = path.join(ROOT, 'out', 'reports')
+if (fs.existsSync(path.join(reportsDir, 'index.html'))) {
+  urls.add(`${ORIGIN}/reports`)
+}
+if (fs.existsSync(reportsDir)) {
+  for (const entry of fs.readdirSync(reportsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.name)) continue
+    if (!fs.existsSync(path.join(reportsDir, entry.name, 'index.html'))) continue
+    urls.add(`${ORIGIN}/reports/${entry.name}`)
+  }
+}
+
 const list = [...urls].slice(0, maxUrls)
 if (list.length === 0) {
-  console.log('[indexnow] no changed story or compare URLs')
+  console.log('[indexnow] no changed story, compare or report URLs')
   process.exit(0)
 }
-console.log(`[indexnow] pinging ${list.length} changed story/compare URL(s)`)
+console.log(`[indexnow] pinging ${list.length} changed story/compare/report URL(s)`)
 const result = spawnSync('node', ['scripts/indexnow-ping.mjs', '--urls', list.join(',')], {
   cwd: ROOT,
   stdio: 'inherit',

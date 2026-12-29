@@ -94,6 +94,14 @@ export default async function HomeShell() {
         <FeedFailureNotice />
         <LatestStoryLinks />
         <CompareStrip pairs={readCompareData().pairs} />
+        <p
+          data-home-reports-link
+          className="mx-auto max-w-[1440px] px-4 pb-8 text-xs font-semibold lg:px-6"
+        >
+          <a href="/reports" className="underline">
+            Daily coverage reports: how outlets split the news each day
+          </a>
+        </p>
       </VideoPreviewProvider>
     </VideoWatchProvider>
   )

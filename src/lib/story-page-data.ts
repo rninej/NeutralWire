@@ -52,7 +52,8 @@ export function readStoryPage(id: string): StoryPageRecord | null {
 }
 
 /**
- * Newest-first story ids selected for static story pages (max 1000).
+ * Newest-first story ids selected for static story pages (max 1000), plus
+ * older top stories linked from the last 30 daily reports.
  * Written at build time by scripts/build-open-data.mjs and the export script.
  */
 export function readStoryPageIds(): string[] {

@@ -4,6 +4,7 @@ import { readBuiltStoryPages } from '@/lib/built-story-pages'
 import { NEWS_SOURCES } from '@/lib/news-sources'
 import { buildOutletSlugs } from '@/lib/outlet-slugs'
 import { readCompareData } from '@/lib/compare-data'
+import { readReportsData } from '@/lib/reports-data'
 import {
   SITEMAP_STORY_LIMIT,
   buildSitemapEntries,
@@ -73,11 +74,13 @@ export async function GET() {
   const stories = storyEntries()
   const outlets = outletSlugs()
   const comparePairs = readCompareData().pairs.map((pair) => pair.key)
+  const reportDates = readReportsData().days.map((day) => day.date)
   const entries = buildSitemapEntries(SITE_URL, {
     categories: CATEGORIES,
     stories,
     outlets,
     comparePairs,
+    reportDates,
     maxStories: SITEMAP_STORY_LIMIT,
   })
 
@@ -102,7 +105,7 @@ export async function GET() {
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>`
 
-  const etag = `"nw-sitemap-${stories.length}-${outlets.length}-${comparePairs.length}-${lastmod}"`
+  const etag = `"nw-sitemap-${stories.length}-${outlets.length}-${comparePairs.length}-${reportDates.length}-${lastmod}"`
 
   return new NextResponse(xml, {
     headers: {
