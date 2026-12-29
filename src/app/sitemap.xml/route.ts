@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { readStaticJson, readStaticManifest } from '@/lib/static-data'
 import type { TopicArticle } from '@/lib/news-aggregator'
+import { NEWS_SOURCES } from '@/lib/news-sources'
+import { buildOutletSlugs } from '@/lib/outlet-slugs'
 import {
   SITEMAP_STORY_LIMIT,
   buildSitemapEntries,
@@ -50,6 +52,18 @@ function xmlEscape(s: string): string {
     .replace(/'/g, '&apos;')
 }
 
+function outletSlugs(): { slug: string }[] {
+  const openData = readStaticJson<{ outlets?: unknown }>('open-data.json')
+  const raw =
+    Array.isArray(openData?.outlets) && openData.outlets.length > 0
+      ? openData.outlets
+      : NEWS_SOURCES.map((source) => ({
+          id: source.id,
+          name: source.name,
+        }))
+  return [...buildOutletSlugs(raw).values()].map((slug) => ({ slug }))
+}
+
 function orderRooms(keys: string[]): string[] {
   const priority = PRIORITY_ROOMS.filter((p) => keys.includes(p))
   const plain = keys.filter((k) => !PRIORITY_ROOMS.includes(k) && !k.includes('__'))
@@ -86,9 +100,11 @@ async function recentStories(): Promise<SitemapStory[]> {
 
 export async function GET() {
   const stories = await recentStories()
+  const outlets = outletSlugs()
   const entries = buildSitemapEntries(SITE_URL, {
     categories: CATEGORIES,
     stories,
+    outlets,
     maxStories: SITEMAP_STORY_LIMIT,
   })
 
@@ -111,12 +127,9 @@ export async function GET() {
       .join('\n')
   }
 
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls}
-</urlset>`
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>`
 
-  const etag = `"nw-sitemap-${stories.length}-${lastmod}"`
+  const etag = `"nw-sitemap-${stories.length}-${outlets.length}-${lastmod}"`
 
   return new NextResponse(xml, {
     headers: {

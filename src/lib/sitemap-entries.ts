@@ -29,6 +29,7 @@ export function buildSitemapEntries(
   opts: {
     categories: readonly string[]
     stories: readonly SitemapStory[]
+    outlets?: readonly { slug?: string }[]
     now?: Date
     maxStories?: number
   },
@@ -94,6 +95,19 @@ export function buildSitemapEntries(
     changeFrequency: 'weekly',
     priority: 0.8,
   })
+
+  const seenOutlets = new Set<string>()
+  for (const outlet of opts.outlets ?? []) {
+    const slug = typeof outlet?.slug === 'string' ? outlet.slug.trim() : ''
+    if (!slug || seenOutlets.has(slug)) continue
+    seenOutlets.add(slug)
+    entries.push({
+      url: `${base}/outlet/${encodeURIComponent(slug)}`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.6,
+    })
+  }
 
   for (const cat of opts.categories) {
     entries.push({

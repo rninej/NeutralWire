@@ -87,6 +87,14 @@ describe('/outlets page', () => {
     expect(html).toContain('96')
   })
 
+  test('outlet links point to internal outlet pages', () => {
+    expect(html).toContain('href="/outlet/bbc-news"')
+    expect(html).toContain('href="/outlet/the-guardian"')
+    expect(html).toContain('href="/outlet/the-new-york-times"')
+    // The outbound website link stays as a small secondary link.
+    expect(html).toContain('href="https://www.bbc.com/news"')
+  })
+
   test('is listed in the sitemap', () => {
     const entries = buildSitemapEntries('https://neutralwire.org', {
       categories: [],
