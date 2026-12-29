@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
-import { readFeedCatalog } from '@/lib/feeds-data'
-import { FEED_SITE_URL } from '@/lib/feeds-core.mjs'
+import { readFeedCatalog, readFeedCatalogSize } from '@/lib/feeds-data'
+import { FEED_SITE_URL, renderOpml } from '@/lib/feeds-core.mjs'
 import { SITE_NAME } from '@/lib/site'
 
 export const dynamic = 'force-static'
@@ -72,6 +72,12 @@ function absoluteFeedUrl(feedPath: string): string {
   return `${FEED_SITE_URL}${feedPath}`
 }
 
+function formatFileSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${bytes} B`
+}
+
 function FeedRows({ kind, rows }: { kind: 'outlet' | 'pair' | 'date' | 'week' | 'country'; rows: FeedRow[] }) {
   return (
     <ul className="divide-y divide-border rounded-xl border border-border text-sm">
@@ -141,6 +147,24 @@ export function FeedsIndexView() {
     count: feed.count,
   }))
   const total = outletRows.length + pairRows.length + dateRows.length + weekRows.length + countryRows.length
+  const opmlSize = Buffer.byteLength(renderOpml(catalog), 'utf8')
+  const catalogSize = readFeedCatalogSize()
+  const downloads = [
+    {
+      href: '/feeds/neutralwire.opml',
+      label: 'neutralwire.opml',
+      type: 'text/x-opml',
+      bytes: opmlSize,
+      description: `OPML 2.0 file with all ${total} feeds, ready to import into a feed reader.`,
+    },
+    {
+      href: '/data/feeds.json',
+      label: 'feeds.json',
+      type: 'application/json',
+      bytes: catalogSize,
+      description: 'JSON feed catalogue with every feed title, path and item count.',
+    },
+  ]
 
   return (
     <div
@@ -165,6 +189,36 @@ export function FeedsIndexView() {
         </a>
         . All feeds are free, have no tracking and cost no visit to load in a feed reader.
       </p>
+
+      <section
+        data-feed-downloads
+        aria-labelledby="feeds-downloads-heading"
+        className="mb-8 rounded-xl border border-border p-4"
+      >
+        <h2 id="feeds-downloads-heading" className="mb-2 text-lg font-bold">
+          Download all feeds
+        </h2>
+        <ul className="space-y-2 text-sm">
+          {downloads.map((item) => (
+            <li
+              key={item.href}
+              data-download-path={item.href}
+              data-download-bytes={item.bytes}
+              data-download-size={formatFileSize(item.bytes)}
+            >
+              <a href={item.href} download type={item.type} className="font-medium underline">
+                {item.label}
+              </a>{' '}
+              <span className="text-xs text-muted-foreground">
+                {formatFileSize(item.bytes)}
+              </span>
+              <span className="block text-xs leading-relaxed text-muted-foreground">
+                {item.description}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section data-feed-group="outlets" aria-labelledby="feeds-outlets-heading" className="mb-8">
         <h2 id="feeds-outlets-heading" className="mb-2 text-lg font-bold">

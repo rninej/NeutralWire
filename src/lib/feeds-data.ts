@@ -115,3 +115,13 @@ export function readCountryFeed(param: string): CountryFeedEntry | null {
   const slug = param.replace(/\.xml$/i, '')
   return readFeedCatalog().countries.find((feed) => feed.slug === slug) || null
 }
+
+
+/** Byte size of the generated JSON feed catalogue, for download links. */
+export function readFeedCatalogSize(): number {
+  try {
+    return fs.statSync(path.join(DATA_DIR, 'feeds.json')).size
+  } catch {
+    return 0
+  }
+}

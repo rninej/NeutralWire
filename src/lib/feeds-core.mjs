@@ -509,3 +509,263 @@ function validAttrs(attrs) {
   }
   return true
 }
+
+
+const OPML_GROUPS = [
+  ['Outlets', 'outlets'],
+  ['Compare', 'pairs'],
+  ['Days', 'dates'],
+  ['Weekly', 'weeks'],
+  ['Countries', 'countries'],
+]
+
+function absoluteFeedLink(value) {
+  const raw = str(value)
+  if (!raw) return ''
+  return raw.startsWith('http://') || raw.startsWith('https://') ? raw : `${FEED_SITE_URL}${raw.startsWith('/') ? '' : '/'}${raw}`
+}
+
+/**
+ * Render every feed in the catalogue as one OPML 2.0 document.
+ * Groups: Outlets, Compare, Days, Weekly and Countries. Every feed keeps its
+ * catalogue title, xmlUrl and htmlUrl; no feed is dropped.
+ */
+export function renderOpml(catalog, { now } = {}) {
+  const updated = timestamp(catalog?.updatedAt)
+  const date = updated ? new Date(updated) : now instanceof Date ? now : new Date()
+  const lines = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<opml version="2.0">',
+    '  <head>',
+    '    <title>NeutralWire RSS feeds</title>',
+    `    <dateCreated>${date.toUTCString()}</dateCreated>`,
+    '    <ownerName>NeutralWire</ownerName>',
+    '    <docs>http://opml.org/spec2.opml</docs>',
+    '  </head>',
+    '  <body>',
+  ]
+  for (const [groupName, key] of OPML_GROUPS) {
+    lines.push(`    <outline text="${xmlEscape(groupName)}" title="${xmlEscape(groupName)}">`)
+    const feeds = Array.isArray(catalog?.[key]) ? catalog[key] : []
+    for (const feed of feeds) {
+      if (!feed || typeof feed !== 'object') continue
+      const title = str(feed.title) || str(feed.name) || str(feed.humanRange) || 'NeutralWire feed'
+      const xmlUrl = absoluteFeedLink(feed.feedPath)
+      const htmlUrl = absoluteFeedLink(feed.pagePath)
+      if (!xmlUrl || !htmlUrl) continue
+      lines.push(
+        `      <outline type="rss" text="${xmlEscape(title)}" title="${xmlEscape(title)}" xmlUrl="${xmlEscape(xmlUrl)}" htmlUrl="${xmlEscape(htmlUrl)}"/>`,
+      )
+    }
+    lines.push('    </outline>')
+  }
+  lines.push('  </body>', '</opml>')
+  return `${lines.join('\n')}\n`
+}
+
+function decodeXml(value) {
+  return String(value ?? '').replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (_, entity) => {
+    if (entity === 'amp') return '&'
+    if (entity === 'lt') return '<'
+    if (entity === 'gt') return '>'
+    if (entity === 'quot') return '"'
+    if (entity === 'apos') return "'"
+    if (entity.startsWith('#x')) return String.fromCodePoint(parseInt(entity.slice(2), 16))
+    if (entity.startsWith('#')) return String.fromCodePoint(parseInt(entity.slice(1), 10))
+    return `&${entity};`
+  })
+}
+
+function parseXmlAttrs(attrs) {
+  const out = new Map()
+  let rest = attrs.trim()
+  while (rest.length > 0) {
+    const match = /^([A-Za-z_][\w:.-]*)\s*=\s*("([^"]*)"|'([^']*)')\s*/.exec(rest)
+    if (!match) return null
+    out.set(match[1], decodeXml(match[3] ?? match[4] ?? ''))
+    rest = rest.slice(match[0].length)
+  }
+  return out
+}
+
+/**
+ * Check OPML well-formedness, root version, group outlines and feed outline
+ * attributes. Returns { ok, error, feedCount, xmlUrls }.
+ */
+export function validateOpmlXml(xml) {
+  if (typeof xml !== 'string' || xml.trim() === '') {
+    return { ok: false, error: 'empty XML document', feedCount: 0, xmlUrls: [] }
+  }
+  if (!/^<\?xml\s+version=["']1\.0["'][^>]*\?>\s*/.test(xml)) {
+    return { ok: false, error: 'missing XML declaration', feedCount: 0, xmlUrls: [] }
+  }
+  let i = 0
+  if (xml.startsWith('\uFEFF')) i = 1
+  if (xml.startsWith('<?xml', i)) {
+    const end = xml.indexOf('?>', i)
+    if (end < 0) return { ok: false, error: 'unterminated XML declaration', feedCount: 0, xmlUrls: [] }
+    i = end + 2
+  }
+  const stack = []
+  let root = ''
+  let rootAttrs = null
+  let sawBody = false
+  const xmlUrls = []
+
+  while (i < xml.length) {
+    const lt = xml.indexOf('<', i)
+    if (lt < 0) {
+      const text = xml.slice(i)
+      if (!text.trim()) break
+      if (text.includes('&') && !matchAllEntities(text)) {
+        return { ok: false, error: 'unescaped ampersand in text', feedCount: xmlUrls.length, xmlUrls }
+      }
+      break
+    }
+    if (lt > i) {
+      const text = xml.slice(i, lt)
+      if (text.includes('&') && !matchAllEntities(text)) {
+        return { ok: false, error: 'unescaped ampersand in text', feedCount: xmlUrls.length, xmlUrls }
+      }
+      if (text.includes(']]>')) {
+        return { ok: false, error: 'invalid ]]> in text', feedCount: xmlUrls.length, xmlUrls }
+      }
+    }
+    i = lt
+    if (xml.startsWith('<!--', i)) {
+      const end = xml.indexOf('-->', i + 4)
+      if (end < 0) return { ok: false, error: 'unterminated comment', feedCount: xmlUrls.length, xmlUrls }
+      i = end + 3
+      continue
+    }
+    if (xml.startsWith('<![CDATA[', i)) {
+      const end = xml.indexOf(']]>', i + 9)
+      if (end < 0) return { ok: false, error: 'unterminated CDATA', feedCount: xmlUrls.length, xmlUrls }
+      i = end + 3
+      continue
+    }
+    if (xml.startsWith('<?', i)) {
+      const end = xml.indexOf('?>', i + 2)
+      if (end < 0) return { ok: false, error: 'unterminated processing instruction', feedCount: xmlUrls.length, xmlUrls }
+      i = end + 2
+      continue
+    }
+    if (xml.startsWith('<!', i)) {
+      const end = xml.indexOf('>', i + 2)
+      if (end < 0) return { ok: false, error: 'unterminated declaration', feedCount: xmlUrls.length, xmlUrls }
+      i = end + 1
+      continue
+    }
+    let j = i + 1
+    let quote = ''
+    for (; j < xml.length; j++) {
+      const ch = xml[j]
+      if (quote) {
+        if (ch === quote) quote = ''
+      } else if (ch === '"' || ch === "'") {
+        quote = ch
+      } else if (ch === '>') {
+        break
+      } else if (ch === '<') {
+        return { ok: false, error: 'nested < inside tag', feedCount: xmlUrls.length, xmlUrls }
+      }
+    }
+    if (j >= xml.length) return { ok: false, error: 'unterminated tag', feedCount: xmlUrls.length, xmlUrls }
+    const raw = xml.slice(i + 1, j)
+    i = j + 1
+    if (raw.startsWith('/')) {
+      const name = raw.slice(1).trim()
+      const open = stack.pop()
+      if (open !== name) {
+        return {
+          ok: false,
+          error: `mismatched closing tag </${name}> for <${open || ''}>`,
+          feedCount: xmlUrls.length,
+          xmlUrls,
+        }
+      }
+      continue
+    }
+    const selfClosing = /\/\s*$/.test(raw)
+    const body = selfClosing ? raw.replace(/\/\s*$/, '') : raw
+    const nameMatch = /^([A-Za-z_][\w:.-]*)/.exec(body)
+    if (!nameMatch) return { ok: false, error: `bad opening tag <${raw}>`, feedCount: xmlUrls.length, xmlUrls }
+    const name = nameMatch[1]
+    const attrText = body.slice(name.length)
+    const attrs = parseXmlAttrs(attrText)
+    if (!attrs) {
+      return { ok: false, error: `bad attributes in <${name}>`, feedCount: xmlUrls.length, xmlUrls }
+    }
+    if (stack.length === 0) {
+      if (root) return { ok: false, error: 'multiple root elements', feedCount: xmlUrls.length, xmlUrls }
+      root = name
+      rootAttrs = attrs
+    }
+    if (name === 'body') sawBody = true
+    if (name === 'outline') {
+      if (!attrs.get('text') && !attrs.get('title')) {
+        return { ok: false, error: 'outline missing text or title', feedCount: xmlUrls.length, xmlUrls }
+      }
+      if (attrs.get('xmlUrl')) {
+        if (!attrs.get('htmlUrl')) {
+          return { ok: false, error: `feed outline missing htmlUrl for ${attrs.get('xmlUrl')}`, feedCount: xmlUrls.length, xmlUrls }
+        }
+        xmlUrls.push(attrs.get('xmlUrl'))
+      }
+    }
+    if (!selfClosing) stack.push(name)
+  }
+
+  if (stack.length > 0) {
+    return { ok: false, error: `unclosed tag <${stack[stack.length - 1]}>`, feedCount: xmlUrls.length, xmlUrls }
+  }
+  if (root !== 'opml') return { ok: false, error: `root element is <${root || ''}>, expected <opml>`, feedCount: xmlUrls.length, xmlUrls }
+  if (rootAttrs?.get('version') !== '2.0') {
+    return { ok: false, error: 'OPML version must be 2.0', feedCount: xmlUrls.length, xmlUrls }
+  }
+  if (!sawBody) return { ok: false, error: 'missing <body>', feedCount: xmlUrls.length, xmlUrls }
+  return { ok: true, error: '', feedCount: xmlUrls.length, xmlUrls }
+}
+
+/**
+ * Check that the OPML holds exactly the catalogue feeds: no feed missing and
+ * no xmlUrl outside the catalogue. Also checks OPML well-formedness.
+ */
+export function validateOpmlCatalog(xml, catalog) {
+  const checked = validateOpmlXml(xml)
+  if (!checked.ok) return { ok: false, error: checked.error, feedCount: checked.feedCount }
+  const expected = []
+  for (const [, key] of OPML_GROUPS) {
+    const feeds = Array.isArray(catalog?.[key]) ? catalog[key] : []
+    for (const feed of feeds) {
+      const url = absoluteFeedLink(feed?.feedPath)
+      if (url) expected.push(url)
+    }
+  }
+  const expectedSet = new Set(expected)
+  const actualSet = new Set(checked.xmlUrls)
+  const missing = expected.filter((url) => !actualSet.has(url))
+  if (missing.length > 0) {
+    return {
+      ok: false,
+      error: `OPML is missing ${missing.length} catalogue feed(s): ${missing.slice(0, 3).join(', ')}`,
+      feedCount: checked.feedCount,
+    }
+  }
+  const extra = checked.xmlUrls.filter((url) => !expectedSet.has(url))
+  if (extra.length > 0) {
+    return {
+      ok: false,
+      error: `OPML has ${extra.length} xmlUrl(s) not in the catalogue: ${extra.slice(0, 3).join(', ')}`,
+      feedCount: checked.feedCount,
+    }
+  }
+  if (actualSet.size !== checked.xmlUrls.length || checked.feedCount !== expectedSet.size) {
+    return {
+      ok: false,
+      error: `OPML has ${checked.feedCount} feed outline(s), expected ${expectedSet.size} unique catalogue feed(s)`,
+      feedCount: checked.feedCount,
+    }
+  }
+  return { ok: true, error: '', feedCount: checked.feedCount }
+}
