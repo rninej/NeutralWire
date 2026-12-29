@@ -11,7 +11,7 @@ import { buildOutletSlugs } from './outlet-slugs'
 import { normalizeOutlets } from './outlet-pages'
 import type { OutletLeaning } from './outlets-directory'
 
-export const COMPARE_PAIR_THRESHOLD = 15
+export const COMPARE_PAIR_THRESHOLD = 10
 export const COMPARE_PAIR_CAP = 200
 export const COMPARE_STORY_LIMIT = 10
 

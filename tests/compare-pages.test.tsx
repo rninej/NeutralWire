@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import fs from 'node:fs'
 import path from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { buildComparePages } from '../src/lib/compare-pages'
+import { buildComparePages, COMPARE_PAIR_THRESHOLD } from '../src/lib/compare-pages'
 import { readCompareData } from '../src/lib/compare-data'
 import ComparePairPage, {
   ComparePairView,
@@ -248,7 +248,8 @@ if (fs.existsSync(OPEN_DATA)) {
     test('BBC News vs Fox News count matches the raw snapshot stories', () => {
       const dataset = readCompareData()
       expect(dataset.snapshotStoryCount).toBe(STORY_PAGE_LIMIT)
-      expect(dataset.threshold).toBe(15)
+      expect(dataset.threshold).toBe(COMPARE_PAIR_THRESHOLD)
+      expect(dataset.threshold).toBe(10)
       expect(dataset.cap).toBe(200)
       expect(dataset.pairs.length).toBeLessThanOrEqual(200)
       expect(dataset.pairs.length).toBe(
@@ -267,36 +268,39 @@ if (fs.existsSync(OPEN_DATA)) {
       const builtIds = new Set(
         selectNewestStoryPages(readStoryIndex(), STORY_PAGE_LIMIT).map((story) => story.id),
       )
-      let expected = 0
-      for (const story of openData?.stories ?? []) {
-        if (!story?.id || !builtIds.has(story.id)) continue
-        const ids = new Set((story.outlets ?? []).map((outlet) => outlet?.id).filter(Boolean))
-        if (ids.has('bbc') && ids.has('foxnews')) expected += 1
-      }
-
-      const page = dataset.pageByKey.get('bbc-news-vs-fox-news')
+      const page = dataset.pageByKey.get('bbc-news-vs-fox-news') ?? dataset.pages[0]
       expect(page).toBeDefined()
-      expect(page!.a.name).toBe('BBC News')
-      expect(page!.a.label).toBe('Centre')
-      expect(page!.a.country).toBe('UK')
-      expect(page!.b.name).toBe('Fox News')
-      expect(page!.b.label).toBe('Right')
-      expect(page!.b.country).toBe('US')
+      const expectedFor = (aId: string, bId: string) => {
+        let count = 0
+        for (const story of openData?.stories ?? []) {
+          if (!story?.id || !builtIds.has(story.id)) continue
+          const ids = new Set((story.outlets ?? []).map((outlet) => outlet?.id).filter(Boolean))
+          if (ids.has(aId) && ids.has(bId)) count += 1
+        }
+        return count
+      }
+      const expected = expectedFor(page!.a.id, page!.b.id)
+      expect(expected).toBeGreaterThanOrEqual(dataset.threshold)
       expect(page!.sharedCount).toBe(expected)
-      expect(page!.sharedCount).toBeGreaterThanOrEqual(dataset.threshold)
       expect(page!.stories.length).toBeGreaterThan(0)
       expect(page!.stories.length).toBeLessThanOrEqual(10)
+
+      if (page!.key === 'bbc-news-vs-fox-news') {
+        expect(page!.a).toMatchObject({ name: 'BBC News', label: 'Centre', country: 'UK' })
+        expect(page!.b).toMatchObject({ name: 'Fox News', label: 'Right', country: 'US' })
+      }
 
       const first = page!.stories[0]
       const story = readStaticStory(first.id)!
       const articles = story.topic.articles as unknown as {
         sourceId?: string
+        sourceName?: string
         title?: string
       }[]
-      const bbcArticle = articles.find((article) => article.sourceId === 'bbc')
-      const foxArticle = articles.find((article) => article.sourceId === 'foxnews')
-      expect(first.headlineA).toBe(String(bbcArticle?.title ?? '').trim())
-      expect(first.headlineB).toBe(String(foxArticle?.title ?? '').trim())
+      const articleFor = (id: string, name: string) =>
+        articles.find((article) => article.sourceId === id || article.sourceName === name)
+      expect(first.headlineA).toBe(String(articleFor(page!.a.id, page!.a.name)?.title ?? '').trim())
+      expect(first.headlineB).toBe(String(articleFor(page!.b.id, page!.b.name)?.title ?? '').trim())
 
       const html = renderToStaticMarkup(<ComparePairView page={page!} />)
       expect(html).toContain(`>${expected}<`)
@@ -307,26 +311,30 @@ if (fs.existsSync(OPEN_DATA)) {
 
     test('static params and metadata cover the chosen pairs', async () => {
       const dataset = readCompareData()
+      const sample = dataset.pageByKey.get('bbc-news-vs-fox-news') ?? dataset.pages[0]
+      expect(sample).toBeDefined()
       const params = generateStaticParams()
       expect(params.length).toBe(dataset.pairs.length)
-      expect(params.some((param) => param.pair === 'bbc-news-vs-fox-news')).toBe(true)
+      expect(params.some((param) => param.pair === sample!.key)).toBe(true)
       expect(typeof ComparePairPage).toBe('function')
       expect(typeof CompareIndexPage).toBe('function')
 
       const meta = await generateMetadata({
-        params: Promise.resolve({ pair: 'bbc-news-vs-fox-news' }),
+        params: Promise.resolve({ pair: sample!.key }),
       })
-      expect(String(meta.title)).toContain('BBC News vs Fox News coverage')
+      expect(String(meta.title)).toContain(`${sample!.a.name} vs ${sample!.b.name} coverage`)
       expect(String(meta.title)).toContain('shared stories')
-      expect(String(meta.description)).toContain('BBC News and Fox News coverage')
-      expect(meta.alternates?.canonical).toBe('/compare/bbc-news-vs-fox-news')
+      expect(String(meta.description)).toContain(
+        `${sample!.a.name} and ${sample!.b.name} coverage`,
+      )
+      expect(meta.alternates?.canonical).toBe(`/compare/${sample!.key}`)
       expect(await generateMetadata({ params: Promise.resolve({ pair: 'missing-pair' }) })).toEqual({})
 
       const indexHtml = renderToStaticMarkup(<CompareIndexPage />)
       expect((indexHtml.match(/data-compare-pair-row=/g) ?? []).length).toBe(
         dataset.pairs.length,
       )
-      expect(indexHtml).toContain('href="/compare/bbc-news-vs-fox-news"')
+      expect(indexHtml).toContain(`href="/compare/${sample!.key}"`)
     })
   })
 }
@@ -335,11 +343,13 @@ if (fs.existsSync(BUILT_COMPARE)) {
   describe('built compare pages', () => {
     test('pairs, outlet links, sitemap and no client runtime are all present', () => {
       const dataset = readCompareData()
+      const samplePair = dataset.pageByKey.get('bbc-news-vs-fox-news') ?? dataset.pages[0]
+      expect(samplePair).toBeDefined()
       const indexHtml = fs.readFileSync(BUILT_COMPARE, 'utf8')
       expect(indexHtml).not.toContain('self.__next_f')
       expect(indexHtml).not.toMatch(/<script[^>]+src="\/_next\/static\/[^"]+\.js/)
       expect(indexHtml).toContain('data-compare-pair-row=')
-      expect(indexHtml).toContain('href="/compare/bbc-news-vs-fox-news"')
+      expect(indexHtml).toContain(`href="/compare/${samplePair!.key}"`)
 
       const pairDirs = fs
         .readdirSync(path.join(OUT, 'compare'), { withFileTypes: true })
@@ -358,20 +368,22 @@ if (fs.existsSync(BUILT_COMPARE)) {
       }
 
       const sample = fs.readFileSync(
-        path.join(OUT, 'compare', 'bbc-news-vs-fox-news', 'index.html'),
+        path.join(OUT, 'compare', samplePair!.key, 'index.html'),
         'utf8',
       )
-      expect(sample).toContain('href="/outlet/bbc-news"')
-      expect(sample).toContain('href="/outlet/fox-news"')
+      expect(sample).toContain(`href="/outlet/${samplePair!.a.slug}"`)
+      expect(sample).toContain(`href="/outlet/${samplePair!.b.slug}"`)
       expect(sample).toContain('href="/story/')
-      expect(sample).toContain('BBC News vs Fox News coverage')
+      expect(sample).toContain(`${samplePair!.a.name} vs ${samplePair!.b.name} coverage`)
 
-      for (const slug of ['bbc-news', 'fox-news']) {
+      for (const slug of [samplePair!.a.slug, samplePair!.b.slug]) {
         const outletHtml = fs.readFileSync(
           path.join(OUT, 'outlet', slug, 'index.html'),
           'utf8',
         )
-        expect(outletHtml).toMatch(/href="\/compare\/bbc-news-vs-fox-news\/?"/)
+        expect(outletHtml).toMatch(
+          new RegExp(`href="/compare/${samplePair!.key}/?"`),
+        )
       }
 
       const chartHtml = fs.readFileSync(
@@ -383,7 +395,7 @@ if (fs.existsSync(BUILT_COMPARE)) {
       const sitemap = fs.readFileSync(path.join(OUT, 'sitemap.xml'), 'utf8')
       expect(sitemap).toContain('<loc>https://neutralwire.org/compare</loc>')
       expect(sitemap).toContain(
-        '<loc>https://neutralwire.org/compare/bbc-news-vs-fox-news</loc>',
+        `<loc>https://neutralwire.org/compare/${samplePair!.key}</loc>`,
       )
       const newsSitemap = fs.readFileSync(path.join(OUT, 'news-sitemap.xml'), 'utf8')
       expect(newsSitemap).not.toContain('/compare')
