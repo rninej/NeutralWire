@@ -8,6 +8,7 @@ import {
   HOME_REQUIRED_JSON_PATHS,
   ensureHomeRooms,
   verifyHomeExportAssets,
+  verifyStoryExportAssets,
 } from '../scripts/home-assets.mjs'
 
 function writeJson(root: string, urlPath: string, value: unknown) {
@@ -64,6 +65,40 @@ describe('home static export assets', () => {
     try {
       seedRequired(tmp)
       expect(verifyHomeExportAssets(tmp).checked).toBe(HOME_REQUIRED_JSON_PATHS.length)
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
+  test('story verifier fails when a room story has no story file', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nw-story-assets-'))
+    try {
+      writeJson(tmp, '/data/news/top.json', {
+        topics: [{ topicId: 'story-one', title: 'Story one' }],
+      })
+      writeJson(tmp, '/data/stories/story-one.json', { topic: { topicId: 'story-one' } })
+      expect(verifyStoryExportAssets(tmp).checked).toBe(1)
+
+      writeJson(tmp, '/data/news/top.json', {
+        topics: [
+          { topicId: 'story-one', title: 'Story one' },
+          { topicId: 'missing-story', title: 'Missing story' },
+        ],
+      })
+      expect(() => verifyStoryExportAssets(tmp)).toThrow(/data\/stories\/missing-story\.json/)
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
+  test('home verifier also fails when a snapshot story file is missing', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nw-home-assets-'))
+    try {
+      seedRequired(tmp)
+      writeJson(tmp, '/data/news/top.json', {
+        topics: [{ topicId: 'missing-story', title: 'Missing story' }],
+      })
+      expect(() => verifyHomeExportAssets(tmp)).toThrow(/missing-story/)
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true })
     }
