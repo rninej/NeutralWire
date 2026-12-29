@@ -14,6 +14,8 @@ import {
   COMPARE_SNAPSHOT_STORY_LIMIT,
 } from '../src/lib/compare-story-core.mjs'
 import { buildDailyReports } from '../src/lib/reports-core.mjs'
+import { buildDateArchive } from '../src/lib/date-archive-core.mjs'
+import { buildOutletStoriesIndex } from '../src/lib/outlet-stories-core.mjs'
 
 const ROOT = process.cwd()
 const DATA_DIR = path.join(ROOT, 'public', 'data')
@@ -147,6 +149,26 @@ function main() {
   )
   console.log(
     `[open-data] wrote compare links for ${Object.keys(compares.stories).length} story pages`,
+  )
+
+  // Dated archive: every snapshot story grouped by its UTC latestSeen date.
+  const dateArchive = buildDateArchive(openData)
+  fs.writeFileSync(
+    path.join(DATA_DIR, 'date-archive.json'),
+    JSON.stringify({ updatedAt: new Date().toISOString(), ...dateArchive }),
+  )
+  console.log(
+    `[open-data] wrote ${dateArchive.days.length} dated archive day pages covering ${dateArchive.days.reduce((sum, day) => sum + day.storyCount, 0)} stories`,
+  )
+
+  // Per-outlet story index for outlet story lists and story page "More from" links.
+  const outletStories = buildOutletStoriesIndex(openData, new Set(allPageIds))
+  fs.writeFileSync(
+    path.join(DATA_DIR, 'outlet-stories.json'),
+    JSON.stringify({ updatedAt: new Date().toISOString(), ...outletStories }),
+  )
+  console.log(
+    `[open-data] wrote outlet story index for ${Object.keys(outletStories.outlets).length} outlets`,
   )
 }
 

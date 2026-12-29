@@ -101,6 +101,38 @@ if (fs.existsSync(reportsDir)) {
   }
 }
 
+// Dated archive pages and outlet pages are static output too. Add the date
+// archive index, every dated day, every outlet page and its paginated list.
+const dateDir = path.join(ROOT, 'out', 'date')
+if (fs.existsSync(path.join(dateDir, 'index.html'))) {
+  urls.add(`${ORIGIN}/date`)
+}
+if (fs.existsSync(dateDir)) {
+  for (const entry of fs.readdirSync(dateDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.name)) continue
+    if (!fs.existsSync(path.join(dateDir, entry.name, 'index.html'))) continue
+    urls.add(`${ORIGIN}/date/${entry.name}`)
+  }
+}
+const outletDir = path.join(ROOT, 'out', 'outlet')
+if (fs.existsSync(outletDir)) {
+  for (const entry of fs.readdirSync(outletDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const slug = entry.name
+    if (fs.existsSync(path.join(outletDir, slug, 'index.html'))) {
+      urls.add(`${ORIGIN}/outlet/${encodeURIComponent(slug)}`)
+    }
+    const pageDir = path.join(outletDir, slug, 'page')
+    if (!fs.existsSync(pageDir)) continue
+    for (const pageEntry of fs.readdirSync(pageDir, { withFileTypes: true })) {
+      if (!pageEntry.isDirectory() || !/^\d+$/.test(pageEntry.name)) continue
+      if (!fs.existsSync(path.join(pageDir, pageEntry.name, 'index.html'))) continue
+      urls.add(`${ORIGIN}/outlet/${encodeURIComponent(slug)}/page/${pageEntry.name}`)
+    }
+  }
+}
+
 const list = [...urls].slice(0, maxUrls)
 if (list.length === 0) {
   console.log('[indexnow] no changed story, compare or report URLs')

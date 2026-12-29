@@ -93,6 +93,12 @@ export function ReportsIndexView({ data }: { data: ReportsData }) {
 
       <div className="mt-8 flex flex-wrap gap-3 text-sm">
         <a
+          href="/date"
+          className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
+        >
+          Stories by date
+        </a>
+        <a
           href="/compare"
           className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
         >

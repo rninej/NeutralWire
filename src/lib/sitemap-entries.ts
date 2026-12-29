@@ -40,6 +40,7 @@ export function buildSitemapEntries(
     comparePairs?: readonly (string | { pair?: unknown; key?: unknown })[]
     compareEmbedPairs?: readonly (string | { pair?: unknown; key?: unknown })[]
     reportDates?: readonly string[]
+    dateDates?: readonly string[]
     now?: Date
     maxStories?: number
   },
@@ -162,6 +163,27 @@ export function buildSitemapEntries(
       priority: 0.6,
     })
   }
+  entries.push({
+    url: `${base}/date`,
+    lastModified: now,
+    changeFrequency: 'daily',
+    priority: 0.7,
+  })
+  const seenDateDates = new Set<string>()
+  for (const raw of opts.dateDates ?? []) {
+    const date = typeof raw === 'string' ? raw.trim() : ''
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || seenDateDates.has(date)) continue
+    const parsed = new Date(`${date}T00:00:00Z`)
+    if (Number.isNaN(parsed.getTime())) continue
+    seenDateDates.add(date)
+    entries.push({
+      url: `${base}/date/${date}`,
+      lastModified: parsed,
+      changeFrequency: 'daily',
+      priority: 0.6,
+    })
+  }
+
   entries.push({
     url: `${base}/embed/docs`,
     lastModified: now,

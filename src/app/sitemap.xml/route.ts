@@ -5,6 +5,7 @@ import { NEWS_SOURCES } from '@/lib/news-sources'
 import { buildOutletSlugs } from '@/lib/outlet-slugs'
 import { readCompareData } from '@/lib/compare-data'
 import { readReportsData } from '@/lib/reports-data'
+import { readDateArchive } from '@/lib/date-archive-data'
 import {
   SITEMAP_MAX_URLS,
   SITEMAP_STORY_LIMIT,
@@ -76,6 +77,7 @@ export async function GET() {
   const outlets = outletSlugs()
   const comparePairs = readCompareData().pairs.map((pair) => pair.key)
   const reportDates = readReportsData().days.map((day) => day.date)
+  const dateDates = readDateArchive().days.map((day) => day.date)
   const entries = buildSitemapEntries(SITE_URL, {
     categories: CATEGORIES,
     stories,
@@ -83,6 +85,7 @@ export async function GET() {
     comparePairs,
     compareEmbedPairs: comparePairs,
     reportDates,
+    dateDates,
     maxStories: SITEMAP_STORY_LIMIT,
   })
 
@@ -113,7 +116,7 @@ export async function GET() {
     )
   }
 
-  const etag = `"nw-sitemap-${stories.length}-${outlets.length}-${comparePairs.length}-${comparePairs.length}-${reportDates.length}-${lastmod}"`
+  const etag = `"nw-sitemap-${stories.length}-${outlets.length}-${comparePairs.length}-${comparePairs.length}-${reportDates.length}-${dateDates.length}-${lastmod}"`
 
   return new NextResponse(xml, {
     headers: {
