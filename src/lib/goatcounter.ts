@@ -7,6 +7,22 @@
  * The site code is public and comes from NEXT_PUBLIC_GOATCOUNTER_CODE.
  */
 
+/**
+ * Paths that must never send GoatCounter page views: the stats page,
+ * counter endpoints, embed pages and extension pages. Mirrors the service
+ * worker's cache bypass list.
+ */
+export function isGoatCounterExcludedPath(pathname: string): boolean {
+  const path = pathname || '/'
+  if (path === '/stats' || path.startsWith('/stats/')) return true
+  if (path === '/api/stats' || path.startsWith('/api/stats/')) return true
+  if (path === '/embed' || path.startsWith('/embed/')) return true
+  if (path === '/extension' || path.startsWith('/extension/')) return true
+  if (/(?:^|\/)(?:count|counter)(?:\/|$)/.test(path)) return true
+  if (path.includes('goatcounter')) return true
+  return false
+}
+
 /** Return the public GoatCounter site code, or '' when it is not configured. */
 export function goatCounterCode(
   raw: string | undefined = process.env.NEXT_PUBLIC_GOATCOUNTER_CODE,
