@@ -5,6 +5,9 @@ import {
   buildOpenData,
   parseNewsSources,
 } from '../src/lib/open-data-core.mjs'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import DataPage from '../src/app/data/page'
 import {
   buildOpenDataJsonLd,
   serializeOpenDataJsonLd,
@@ -178,9 +181,16 @@ describe('open data JSON-LD', () => {
       'Media-bias ratings for 3 news outlets and 3 recent stories, with links to each publisher.',
     )
     expect(ld.url).toBe('https://neutralwire.org/data')
-    expect(ld.sameAs).toBe(
+    expect(ld.identifier).toEqual({
+      '@type': 'PropertyValue',
+      propertyID: 'DOI',
+      value: '10.5281/zenodo.25737933',
+    })
+    expect(ld.sameAs).toEqual([
       'https://huggingface.co/datasets/neutralwire/neutralwire-open-data',
-    )
+      'https://zenodo.org/records/25737933',
+    ])
+    expect(serialised).toContain('10.5281/zenodo.25737933')
     expect(ld.license).toBe('https://creativecommons.org/licenses/by/4.0/')
     expect(ld.creator).toEqual({
       '@type': 'Organization',
@@ -203,5 +213,24 @@ describe('open data JSON-LD', () => {
     expect(buildOpenDataJsonLd(null)).toBeNull()
     expect(buildOpenDataJsonLd({ outlets: [] })).toBeNull()
     expect(serializeOpenDataJsonLd({})).toBeNull()
+  })
+
+  test('/data page shows the citation line and DOI/Zenodo links', () => {
+    const html = renderToStaticMarkup(createElement(DataPage))
+    expect(html).toContain(
+      'Cite this dataset: Jain, Arnav (2026). NeutralWire open data: outlet',
+    )
+    expect(html).toContain(
+      'left, centre and right labels with story coverage (December 2026).',
+    )
+    expect(html).toContain('https://doi.org/10.5281/zenodo.25737933')
+    expect(html).toContain('https://zenodo.org/records/25737933')
+    expect(html).toContain('(CC BY 4.0)')
+    expect(html).toContain(
+      'https://huggingface.co/datasets/neutralwire/neutralwire-open-data',
+    )
+    expect(html).toContain(
+      'https://huggingface.co/spaces/neutralwire/left-centre-right',
+    )
   })
 })

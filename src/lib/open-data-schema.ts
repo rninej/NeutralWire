@@ -8,6 +8,9 @@ export const OPEN_DATA_DOWNLOAD_URL = 'https://neutralwire.org/data/open-data.js
 export const OPEN_DATA_HUGGING_FACE_URL =
   'https://huggingface.co/datasets/neutralwire/neutralwire-open-data'
 export const OPEN_DATA_LICENSE_URL = 'https://creativecommons.org/licenses/by/4.0/'
+export const OPEN_DATA_DOI = '10.5281/zenodo.25737933'
+export const OPEN_DATA_DOI_URL = 'https://doi.org/10.5281/zenodo.25737933'
+export const OPEN_DATA_ZENODO_URL = 'https://zenodo.org/records/25737933'
 
 export interface OpenDataSource {
   outletCount?: unknown
@@ -56,7 +59,12 @@ export function buildOpenDataJsonLd(data: OpenDataSource | null | undefined): Re
     name: 'NeutralWire open data',
     description: `Media-bias ratings for ${outletCount} news outlets and ${storyCount} recent stories, with links to each publisher.`,
     url: OPEN_DATA_PAGE_URL,
-    sameAs: OPEN_DATA_HUGGING_FACE_URL,
+    identifier: {
+      '@type': 'PropertyValue',
+      propertyID: 'DOI',
+      value: OPEN_DATA_DOI,
+    },
+    sameAs: [OPEN_DATA_HUGGING_FACE_URL, OPEN_DATA_ZENODO_URL],
     license: OPEN_DATA_LICENSE_URL,
     creator: organization,
     publisher: organization,

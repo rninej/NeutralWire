@@ -11,7 +11,12 @@ import {
 } from 'lucide-react'
 import { SITE_NAME } from '@/lib/site'
 import { readStaticJson } from '@/lib/static-data'
-import { serializeOpenDataJsonLd, type OpenDataSource } from '@/lib/open-data-schema'
+import {
+  OPEN_DATA_DOI_URL,
+  OPEN_DATA_ZENODO_URL,
+  serializeOpenDataJsonLd,
+  type OpenDataSource,
+} from '@/lib/open-data-schema'
 
 export const dynamic = 'force-static'
 export const revalidate = false
@@ -103,6 +108,28 @@ export default function DataPage() {
           https://neutralwire.org/feed.xml
         </code>
         .
+      </P>
+      <P>
+        Cite this dataset: Jain, Arnav (2026). NeutralWire open data: outlet
+        left, centre and right labels with story coverage (December 2026).{' '}
+        <a
+          href={OPEN_DATA_ZENODO_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline"
+        >
+          Zenodo
+        </a>
+        .{' '}
+        <a
+          href={OPEN_DATA_DOI_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline"
+        >
+          {OPEN_DATA_DOI_URL}
+        </a>{' '}
+        (CC BY 4.0)
       </P>
 
       <H2 icon={<Database className={SECTION_ICON} />}>What the dataset holds</H2>
