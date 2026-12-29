@@ -33,6 +33,23 @@ export interface OutletStoryItem {
   latestSeen: number | null
 }
 
+export interface OutletLeanShare {
+  storyCount: number
+  sharePercent: number
+}
+
+export interface OutletEvidence {
+  storyCount: number
+  latestSeen: number | null
+  partnerLeans: Record<OutletLeaning, OutletLeanShare>
+  tenPlusPartners: number
+}
+
+export interface OutletFaqItem {
+  question: string
+  answer: string
+}
+
 export interface OutletPageData {
   id: string
   name: string
@@ -44,12 +61,31 @@ export interface OutletPageData {
   storyCount: number | null
   recentStories: OutletStoryItem[]
   hasStoryCounts: boolean
+  snapshotStoryCount: number
+  evidence: OutletEvidence
 }
 
-const LEANING_LABELS: Record<OutletLeaning, string> = {
+export const OUTLET_LEANING_LABELS: Record<OutletLeaning, string> = {
   left: 'Left',
   center: 'Centre',
   right: 'Right',
+}
+
+const LEANING_LABELS = OUTLET_LEANING_LABELS
+const LEANS: readonly OutletLeaning[] = ['left', 'center', 'right']
+export const OUTLET_EVIDENCE_PARTNER_THRESHOLD = 10
+
+function emptyEvidence(): OutletEvidence {
+  return {
+    storyCount: 0,
+    latestSeen: null,
+    partnerLeans: {
+      left: { storyCount: 0, sharePercent: 0 },
+      center: { storyCount: 0, sharePercent: 0 },
+      right: { storyCount: 0, sharePercent: 0 },
+    },
+    tenPlusPartners: 0,
+  }
 }
 
 function str(value: unknown): string {
@@ -117,6 +153,8 @@ export function getOutletBySlug(
     storyCount: null,
     recentStories: [],
     hasStoryCounts: false,
+    snapshotStoryCount: 0,
+    evidence: emptyEvidence(),
   }
 }
 
@@ -183,6 +221,136 @@ export function buildOutletStoryList(
   }
 }
 
+interface RawStoryOutlet {
+  id?: unknown
+  name?: unknown
+}
+
+/**
+ * Count snapshot evidence for one outlet: its stories, the lean of partner
+ * outlets in those story groups, and how many outlets shared at least 10
+ * stories with it. Only existing snapshot rows are counted.
+ */
+export function buildOutletEvidence(
+  outlets: unknown,
+  stories: unknown,
+  outlet: Pick<OutletPageData, 'id' | 'name'>,
+): OutletEvidence {
+  const evidence = emptyEvidence()
+  if (!Array.isArray(stories)) return evidence
+
+  const normalized = normalizeOutlets(outlets)
+  const byId = new Map<string, NormalizedOutlet>()
+  const byName = new Map<string, NormalizedOutlet>()
+  for (const item of normalized) {
+    const id = item.id.toLowerCase()
+    if (!byId.has(id)) byId.set(id, item)
+    const name = normalizeName(item.name)
+    if (name && !byName.has(name)) byName.set(name, item)
+  }
+  const resolve = (raw: RawStoryOutlet): NormalizedOutlet | null => {
+    if (!raw || typeof raw !== 'object') return null
+    const id = str(raw.id).toLowerCase()
+    const name = normalizeName(str(raw.name))
+    return (id ? byId.get(id) : undefined) || (name ? byName.get(name) : undefined) || null
+  }
+
+  const selfId = outlet.id.toLowerCase()
+  const selfName = normalizeName(outlet.name)
+  const seenStoryIds = new Set<string>()
+  const partnerShared = new Map<string, number>()
+  const storiesWithPartnerLean: Record<OutletLeaning, number> = {
+    left: 0,
+    center: 0,
+    right: 0,
+  }
+
+  for (const raw of stories as OutletPageStoryInput[]) {
+    if (!raw || typeof raw !== 'object') continue
+    const id = str(raw.id)
+    const title = str(raw.title)
+    if (!id || !title || seenStoryIds.has(id)) continue
+
+    const entries = Array.isArray(raw.outlets) ? (raw.outlets as RawStoryOutlet[]) : []
+    let hasSelf = false
+    for (const entry of entries) {
+      if (!entry || typeof entry !== 'object') continue
+      const entryId = str(entry.id).toLowerCase()
+      const entryName = normalizeName(str(entry.name))
+      if (entryId === selfId || entryName === selfName) {
+        hasSelf = true
+        break
+      }
+    }
+    if (!hasSelf) continue
+    seenStoryIds.add(id)
+    evidence.storyCount += 1
+    const seen = Number(raw.latestSeen)
+    if (Number.isFinite(seen) && seen > 0) {
+      if (evidence.latestSeen === null || seen > evidence.latestSeen) evidence.latestSeen = seen
+    }
+
+    const partners = new Map<string, NormalizedOutlet>()
+    for (const entry of entries) {
+      if (!entry || typeof entry !== 'object') continue
+      const entryId = str(entry.id).toLowerCase()
+      const entryName = normalizeName(str(entry.name))
+      if (entryId === selfId || entryName === selfName) continue
+      const partner = resolve(entry)
+      if (!partner || partner.id.toLowerCase() === selfId) continue
+      partners.set(partner.id.toLowerCase(), partner)
+    }
+    const storyLeans = new Set<OutletLeaning>()
+    for (const [partnerKey, partner] of partners) {
+      storyLeans.add(partner.leaning)
+      partnerShared.set(partnerKey, (partnerShared.get(partnerKey) || 0) + 1)
+    }
+    for (const lean of storyLeans) storiesWithPartnerLean[lean] += 1
+  }
+
+  for (const lean of LEANS) {
+    const count = storiesWithPartnerLean[lean]
+    evidence.partnerLeans[lean] = {
+      storyCount: count,
+      sharePercent:
+        evidence.storyCount > 0 ? Math.round((count / evidence.storyCount) * 100) : 0,
+    }
+  }
+  for (const count of partnerShared.values()) {
+    if (count >= OUTLET_EVIDENCE_PARTNER_THRESHOLD) evidence.tenPlusPartners += 1
+  }
+  return evidence
+}
+
+/** Three plain FAQ questions and answers, shared by the page and its JSON-LD. */
+export function buildOutletFaq(
+  data: Pick<
+    OutletPageData,
+    'name' | 'label' | 'storyCount' | 'snapshotStoryCount'
+  >,
+): OutletFaqItem[] {
+  const name = data.name
+  const label = data.label
+  const count = data.storyCount ?? 0
+  const snapshot = data.snapshotStoryCount || 0
+  const storyWord = count === 1 ? 'story' : 'stories'
+  return [
+    {
+      question: 'What does the lean label mean here?',
+      answer: `${name} has the label ${label} in NeutralWire data. A lean label describes the general editorial stance of an outlet, not the truth of a single story or its coverage on every topic.`,
+    },
+    {
+      question: 'How is the label decided?',
+      answer:
+        'NeutralWire sets labels by hand in src/lib/news-sources.ts and roughly calibrates them against public AllSides and Media Bias/Fact Check ratings. A label is an editorial judgement, not a fact, and people can disagree.',
+    },
+    {
+      question: 'Where do the numbers on this page come from?',
+      answer: `They come from the NeutralWire snapshot of the newest ${snapshot} stories. We counted ${count} ${storyWord} for ${name}, the lean of other outlets in those story groups, and the outlets that shared at least 10 stories with ${name}. These are snapshot counts, not a judgement about what is true or which outlet is right.`,
+    },
+  ]
+}
+
 export function buildOutletPageData(
   outlets: unknown,
   stories: unknown,
@@ -192,5 +360,10 @@ export function buildOutletPageData(
   const base = getOutletBySlug(outlets, slug)
   if (!base) return null
   const list = buildOutletStoryList(base, stories, limit)
-  return { ...base, ...list }
+  return {
+    ...base,
+    ...list,
+    snapshotStoryCount: Array.isArray(stories) ? stories.length : 0,
+    evidence: buildOutletEvidence(outlets, stories, base),
+  }
 }
