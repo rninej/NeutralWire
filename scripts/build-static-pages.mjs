@@ -21,6 +21,7 @@ import { collectSnapshotStoryIds, verifyHomeExportAssets, verifyStoryExportAsset
 import { verifyExtensionExportAssets } from './extension-assets.mjs'
 import { validateRssXml, validateOpmlCatalog } from '../src/lib/feeds-core.mjs'
 import { auditPageHtml } from '../src/lib/a11y-audit.mjs'
+import { checkSiteLinks } from './check-links.mjs'
 
 const ROOT = process.cwd()
 const BUILD_STARTED_AT = Date.now()
@@ -729,6 +730,18 @@ function postprocess() {
   console.log(
     `[pages-build] a11y audit passed for ${pageSamples.map(([label, rel]) => `${label}=${rel}`).join(', ')}`,
   )
+
+  // Internal link check: every HTML href/src, sitemap URL, OPML URL, feed
+  // catalogue URL and feed link must resolve to a real file in out/.
+  const linkCheck = checkSiteLinks({
+    outDir: OUT,
+    feedCatalogPath: path.join(OUT, 'data', 'feeds.json'),
+  })
+  if (!linkCheck.ok) {
+    throw new Error(
+      `dead internal links found: ${linkCheck.deadLinks.length} (see [link-check] lines above)`,
+    )
+  }
 
   const finalFiles = walkFiles(OUT)
   const totalBytes = finalFiles.reduce((sum, f) => sum + f.size, 0)

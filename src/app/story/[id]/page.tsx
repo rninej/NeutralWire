@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation'
 import type { FeedArticle } from '@/lib/news-aggregator'
 import { isUsefulSummary, isEditionRoundupText } from '@/lib/story-quality'
 import { dedupeTopic } from '@/lib/topic-dedupe'
-import { readStoryCompares, readStoryMoreFromOutlet, readStoryPage, readStoryPageIds, readStoryRelated } from '@/lib/story-page-data'
+import { builtOutletSlugForSource, readBuiltOutletSlugs, readStoryCompares, readStoryMoreFromOutlet, readStoryPage, readStoryPageIds, readStoryRelated } from '@/lib/story-page-data'
 import { StoryCompareLinks } from '@/components/story-compare-links'
 import { getRating } from '@/lib/source-ratings'
 import { StaticBiasBar } from '@/components/bias-bar-static'
@@ -21,7 +21,6 @@ import { buildStoryShareText } from '@/lib/story-share'
 import {
   buildNewsArticleJsonLd,
   buildStoryMetadata,
-  outletPageSlug,
 } from '@/lib/story-seo'
 import {
   SITE_URL,
@@ -197,6 +196,7 @@ export default async function StoryPage({ params }: StoryProps) {
     notFound()
   }
   const topic = dedupeTopic(story.topic)
+  const builtOutletSlugs = new Set(Object.values(readBuiltOutletSlugs().byId))
   const storedSummary = story.storedSummary
   const articleCount = topic.articles?.length || 0
   const leanCounts = {
@@ -451,9 +451,9 @@ export default async function StoryPage({ params }: StoryProps) {
                           >
                             {outletInitial(a.sourceName)}
                           </span>
-                          {outletPageSlug(a.sourceId, a.sourceName) ? (
+                          {builtOutletSlugForSource(a.sourceId, a.sourceName) ? (
                             <Link
-                              href={`/outlet/${outletPageSlug(a.sourceId, a.sourceName)}`}
+                              href={`/outlet/${builtOutletSlugForSource(a.sourceId, a.sourceName)}`}
                               className="truncate text-xs font-semibold hover:underline"
                               title={
                                 getRating(a.sourceName || a.sourceId || '')?.explanation ||
@@ -606,7 +606,7 @@ export default async function StoryPage({ params }: StoryProps) {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: buildNewsArticleJsonLd(id, topic, storedSummary),
+            __html: buildNewsArticleJsonLd(id, topic, storedSummary, builtOutletSlugs),
           }}
         />
       </main>
