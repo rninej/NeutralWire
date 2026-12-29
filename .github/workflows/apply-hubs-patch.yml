@@ -1,0 +1,30 @@
+name: Apply hubs patch
+on:
+  push:
+    branches: [feat/country-topic-hubs]
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          cat .tmp-hubs-0.b64 .tmp-hubs-1.b64 .tmp-hubs-2.b64 .tmp-hubs-3.b64 .tmp-hubs-4.b64 > .tmp-hubs.b64
+          base64 -d .tmp-hubs.b64 > .tmp-hubs.tar.lzma
+          python3 - <<'PY'
+          import lzma, tarfile, io
+          data = lzma.open('.tmp-hubs.tar.lzma').read()
+          with tarfile.open(fileobj=io.BytesIO(data)) as tf:
+              tf.extractall('.')
+          PY
+          rm -f .tmp-hubs-0.b64 .tmp-hubs-1.b64 .tmp-hubs-2.b64 .tmp-hubs-3.b64 .tmp-hubs-4.b64 .tmp-hubs.b64 .tmp-hubs.tar.lzma .github/workflows/apply-hubs-patch.yml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'Add country and topic hubs'
+          git push origin HEAD:feat/country-topic-hubs
