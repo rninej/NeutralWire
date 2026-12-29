@@ -72,6 +72,22 @@ describe('story page SEO', () => {
     expect(raw).not.toContain('http://')
   })
 
+  test('one-outlet fallback description uses the singular', () => {
+    const oneOutlet = {
+      ...topic,
+      summary: '',
+      articles: [topic.articles[0]],
+    }
+    const meta = buildStoryMetadata('one-outlet', oneOutlet as never, null)
+    expect(meta.description).toBe(
+      'How 1 outlet across the political spectrum cover this story.',
+    )
+    expect(String(meta.description)).not.toContain('1 outlets')
+    const ld = JSON.parse(buildNewsArticleJsonLd('one-outlet', oneOutlet as never, null))
+    expect(ld.description).toContain('How 1 outlet')
+    expect(ld.description).not.toContain('1 outlets')
+  })
+
   test('story metadata has the canonical tag URL, OG/Twitter title and share image', () => {
     const meta = buildStoryMetadata('known-story', topic as never, null)
     const canonical = 'https://neutralwire.org/story/known-story'
