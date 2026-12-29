@@ -34,6 +34,76 @@
 
 const GATE_PREFIX = 'neutralwire:gate:'
 
+// The static GitHub Pages export has no write API routes and only these
+// read-only API endpoints. Any other /api request would log a 405/404
+// console error, so on the static host we answer it locally with JSON.
+const STATIC_API_ALLOW_PREFIXES = ['/api/flags', '/api/news', '/api/v1/feed']
+
+export function isBlockedStaticApiRequest(
+  inputUrl: string,
+  method: string,
+  isStaticHost: boolean,
+): boolean {
+  if (!isStaticHost) return false
+  let pathname = inputUrl
+  try {
+    const base = 'https://neutralwire.org'
+    const parsed = new URL(inputUrl, base)
+    if (parsed.origin !== base) return false
+    pathname = parsed.pathname
+  } catch {
+    return false
+  }
+  if (!pathname.startsWith('/api/')) return false
+  return !STATIC_API_ALLOW_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  )
+}
+
+/**
+ * Install a small fetch shim on the static site so dead API calls return a
+ * local JSON response instead of a network 404/405 in the browser console.
+ */
+export function installStaticApiShim(): void {
+  if (typeof window === 'undefined') return
+  const isStaticHost = process.env.NEXT_PUBLIC_STATIC_HOST === '1'
+  if (!isStaticHost) return
+  const w = window as Window & { __nwStaticApiShim?: boolean }
+  if (w.__nwStaticApiShim) return
+  w.__nwStaticApiShim = true
+
+  const originalFetch = window.fetch.bind(window)
+  const shimmedFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url =
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url
+    const method = String(
+      init?.method || (typeof input !== 'string' && !(input instanceof URL) ? input.method : 'GET'),
+    ).toUpperCase()
+    if (isBlockedStaticApiRequest(url, method, isStaticHost)) {
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          static: true,
+          success: true,
+          summary: null,
+          answer: '',
+          topics: [],
+          stories: [],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      )
+    }
+    return originalFetch(input, init)
+  }
+  window.fetch = shimmedFetch as typeof window.fetch
+}
+
+installStaticApiShim()
+
 interface GateRecord {
   ts: number
   [field: string]: unknown
