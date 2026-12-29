@@ -42,17 +42,24 @@ export interface DateFeedEntry extends BaseFeedEntry {
   humanDate: string
 }
 
+export interface CountryFeedEntry extends BaseFeedEntry {
+  slug: string
+  code: string
+  name: string
+}
+
 export interface FeedCatalog {
   updatedAt: string
   outlets: OutletFeedEntry[]
   pairs: PairFeedEntry[]
   dates: DateFeedEntry[]
+  countries: CountryFeedEntry[]
 }
 
 let cached: FeedCatalog | undefined
 
 function emptyCatalog(): FeedCatalog {
-  return { updatedAt: '', outlets: [], pairs: [], dates: [] }
+  return { updatedAt: '', outlets: [], pairs: [], dates: [], countries: [] }
 }
 
 export function readFeedCatalog(): FeedCatalog {
@@ -69,6 +76,7 @@ export function readFeedCatalog(): FeedCatalog {
       outlets: Array.isArray(raw?.outlets) ? raw.outlets : [],
       pairs: Array.isArray(raw?.pairs) ? raw.pairs : [],
       dates: Array.isArray(raw?.dates) ? raw.dates : [],
+      countries: Array.isArray(raw?.countries) ? raw.countries : [],
     }
   } catch {
     cached = emptyCatalog()
@@ -89,4 +97,9 @@ export function readPairFeed(param: string): PairFeedEntry | null {
 export function readDateFeed(param: string): DateFeedEntry | null {
   const date = param.replace(/\.xml$/i, '')
   return readFeedCatalog().dates.find((feed) => feed.date === date) || null
+}
+
+export function readCountryFeed(param: string): CountryFeedEntry | null {
+  const slug = param.replace(/\.xml$/i, '')
+  return readFeedCatalog().countries.find((feed) => feed.slug === slug) || null
 }

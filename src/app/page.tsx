@@ -93,6 +93,12 @@ export default async function HomePage() {
             <Link href="/outlets" className="hover:underline">
               Outlets
             </Link>
+            <Link href="/countries" className="hover:underline">
+              Countries
+            </Link>
+            <Link href="/topics" className="hover:underline">
+              Topics
+            </Link>
             <Link href="/reports" className="hover:underline">
               Daily reports
             </Link>
