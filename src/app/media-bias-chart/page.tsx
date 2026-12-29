@@ -96,16 +96,18 @@ function storyCountLabel(count: number | null): string {
 }
 
 export function MediaBiasChartView({ chart }: { chart: MediaBiasChart }) {
-  const { directory, snapshotDate } = chart
+  const { directory, snapshotDate, leanSplit } = chart
   const maxCount = Math.max(
     0,
     ...directory.sections.flatMap((section) =>
       section.outlets.map((outlet) => outlet.storyCount ?? 0),
     ),
   )
-  const total = Math.max(1, directory.totalOutlets)
-  const pct = (n: number) => Math.round((n / total) * 100)
-  const split = directory.split
+  const leanRows = [
+    { leaning: 'left' as const, label: 'Left' },
+    { leaning: 'center' as const, label: 'Centre' },
+    { leaning: 'right' as const, label: 'Right' },
+  ]
 
   return (
     <div
@@ -129,6 +131,15 @@ export function MediaBiasChartView({ chart }: { chart: MediaBiasChart }) {
         stories we hold for it in the latest snapshot and links to its outlet
         page.
       </p>
+      <p className="mb-2 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+        The top bar is the share of story-lean mentions in this snapshot: each
+        story adds one mention for each lean present among its outlets. Stories
+        with no lean label are left out. Shares add to 100 after rounding.{' '}
+        <Link href="/method" className="font-semibold underline underline-offset-2">
+          How we count
+        </Link>
+        .
+      </p>
       <p className="mb-6 text-xs leading-relaxed text-muted-foreground">
         Labels are a rough grouping of an outlet&apos;s general editorial
         stance. They are not a rating of quality or truth. Read the{' '}
@@ -138,14 +149,22 @@ export function MediaBiasChartView({ chart }: { chart: MediaBiasChart }) {
         .
       </p>
 
-      <div className="rounded-2xl border border-border bg-card/40 p-4">
+      <div
+        className="rounded-2xl border border-border bg-card/40 p-4"
+        data-split-check
+        data-split-total={leanSplit.total}
+        data-split-left-percent={leanSplit.percents.left}
+        data-split-center-percent={leanSplit.percents.center}
+        data-split-right-percent={leanSplit.percents.right}
+      >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-sm font-bold">
             <Users className="h-4 w-4 text-muted-foreground" aria-hidden />
-            Outlets in this snapshot
+            Story-lean split in this snapshot
           </h2>
           <span className="text-xs font-medium text-muted-foreground">
-            {directory.totalOutlets} outlets
+            {leanSplit.storyCount} {leanSplit.storyCount === 1 ? 'story' : 'stories'} ·{' '}
+            {leanSplit.total} mentions
           </span>
         </div>
         <div
@@ -154,23 +173,28 @@ export function MediaBiasChartView({ chart }: { chart: MediaBiasChart }) {
         >
           <div
             className="bg-blue-500"
-            style={{ width: `${pct(split.left)}%` }}
+            style={{ width: `${leanSplit.percents.left}%` }}
           />
           <div
             className="bg-zinc-400"
-            style={{ width: `${pct(split.center)}%` }}
+            style={{ width: `${leanSplit.percents.center}%` }}
           />
           <div
             className="bg-red-500"
-            style={{ width: `${pct(split.right)}%` }}
+            style={{ width: `${leanSplit.percents.right}%` }}
           />
         </div>
+        {leanSplit.total === 0 ? (
+          <p className="mt-3 text-xs text-muted-foreground">
+            No story-lean mentions in this snapshot.
+          </p>
+        ) : null}
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-          {directory.sections.map((section) => {
-            const style = SECTION_STYLE[section.leaning]
+          {leanRows.map((row) => {
+            const style = SECTION_STYLE[row.leaning]
             return (
               <div
-                key={section.leaning}
+                key={row.leaning}
                 className="rounded-xl border border-border bg-background/60 p-2"
               >
                 <div
@@ -180,11 +204,14 @@ export function MediaBiasChartView({ chart }: { chart: MediaBiasChart }) {
                     className={`h-1.5 w-1.5 rounded-full ${style.dot}`}
                     aria-hidden
                   />
-                  {section.label}
+                  {row.label}
                 </div>
-                <div className="mt-0.5 text-xl font-bold">{section.total}</div>
+                <div className="mt-0.5 text-xl font-bold">
+                  {leanSplit.percents[row.leaning]}%
+                </div>
                 <div className="text-[11px] text-muted-foreground">
-                  outlets
+                  {leanSplit.counts[row.leaning]}{' '}
+                  {leanSplit.counts[row.leaning] === 1 ? 'mention' : 'mentions'}
                 </div>
               </div>
             )
@@ -302,8 +329,8 @@ export function MediaBiasChartView({ chart }: { chart: MediaBiasChart }) {
             same facts, and one side can report a detail the others missed.
           </p>
           <p>
-            This chart shows the outlets in our snapshot, not every outlet that
-            exists. Snapshot date:{' '}
+            The outlet sections below show the {directory.totalOutlets} outlets in
+            our snapshot, not every outlet that exists. Snapshot date:{' '}
             <strong className="font-semibold text-foreground">
               <span data-snapshot-date>{snapshotDate}</span>
             </strong>
@@ -311,6 +338,15 @@ export function MediaBiasChartView({ chart }: { chart: MediaBiasChart }) {
             article from that outlet. A count of 0 means no story in this
             snapshot includes that outlet, not that the outlet is new or
             unused.
+          </p>
+          <p>
+            The top split uses the share of story-lean mentions: one mention
+            for each lean present among a story&apos;s outlets. Stories with no
+            lean label are left out. Shares add to 100 after rounding.{' '}
+            <Link href="/method" className="font-semibold underline underline-offset-2">
+              How we count
+            </Link>
+            .
           </p>
         </div>
       </section>

@@ -127,7 +127,8 @@ describe('country and topic hubs', () => {
     expect(uk.outletCount).toBe(4)
     expect(uk.storyCount).toBe(2)
     expect(uk.leanSplit.counts).toEqual({ left: 2, center: 2, right: 1 })
-    expect(uk.leanSplit.percents).toEqual({ left: 100, center: 100, right: 50 })
+    expect(uk.leanSplit.total).toBe(5)
+    expect(uk.leanSplit.percents).toEqual({ left: 40, center: 40, right: 20 })
     expect(uk.latestStories.map((story) => story.id)).toEqual(['s1', 's2'])
     expect(uk.widestStories.map((story) => story.id)).toEqual(['s1', 's2'])
     const guardian = uk.outlets.find((outlet) => outlet.slug === 'the-guardian')!
@@ -143,10 +144,12 @@ describe('country and topic hubs', () => {
     expect(tech.storyCount).toBe(2)
     expect(tech.outletCount).toBe(3)
     expect(tech.leanSplit.counts).toEqual({ left: 1, center: 2, right: 0 })
+    expect(tech.leanSplit.percents).toEqual({ left: 33, center: 67, right: 0 })
     expect(tech.latestStories.map((story) => story.id)).toEqual(['s1', 's2'])
     expect(tech.outlets.find((outlet) => outlet.slug === 'bbc-news')?.storyCount).toBe(2)
     const world = catalog.topics.find((hub) => hub.slug === 'world')!
     expect(world.leanSplit.counts).toEqual({ left: 1, center: 0, right: 2 })
+    expect(world.leanSplit.percents).toEqual({ left: 33, center: 0, right: 67 })
   })
 
   test('country feeds are valid RSS with country stories', () => {
@@ -163,10 +166,10 @@ describe('country and topic hubs', () => {
     const uk = catalog.countries.find((hub) => hub.slug === 'uk')!
     const tech = catalog.topics.find((hub) => hub.slug === 'technology')!
     const countryMeta = buildCountryHubMetadata(uk)
-    expect(countryMeta.title).toContain('UK news coverage by outlet: 4 outlets, 2 stories, 100% left')
-    expect(countryMeta.description).toContain('100% left, 100% centre and 50% right')
+    expect(countryMeta.title).toContain('UK news coverage by outlet: 4 outlets, 2 stories, 40% left')
+    expect(countryMeta.description).toContain('40% left, 40% centre and 20% right')
     const topicMeta = buildTopicHubMetadata(tech)
-    expect(topicMeta.title).toContain('Technology news coverage: 2 stories, 3 outlets, 50% left')
+    expect(topicMeta.title).toContain('Technology news coverage: 2 stories, 3 outlets, 33% left')
 
     const countryHtml = renderToStaticMarkup(<CountryHubView hub={uk} />)
     expect(countryHtml).toContain('data-country-hub="uk"')
@@ -177,6 +180,10 @@ describe('country and topic hubs', () => {
     expect(countryHtml).toContain('href="/story/s1"')
     expect(countryHtml).toContain('data-country-feed-link="/feed/country/uk.xml"')
     expect(countryHtml).toContain('data-country-compare="bbc-news-vs-daily-mail"')
+    expect(countryHtml).toContain('data-split-left-percent="40"')
+    expect(countryHtml).toContain('data-split-center-percent="40"')
+    expect(countryHtml).toContain('data-split-right-percent="20"')
+    expect(countryHtml).toContain('href="/method"')
 
     const topicHtml = renderToStaticMarkup(<TopicHubView hub={tech} />)
     expect(topicHtml).toContain('data-topic-hub="technology"')
@@ -190,6 +197,8 @@ describe('country and topic hubs', () => {
     expect(countriesHtml).toContain('data-country-count="2"')
     expect(countriesHtml).toContain('data-country-row="uk"')
     expect(countriesHtml).toContain('data-country-row="us"')
+    expect(countriesHtml).toContain('data-split-left-percent="40"')
+    expect(countriesHtml).toContain('href="/method"')
     const topicsHtml = renderToStaticMarkup(<TopicsIndexView topics={catalog.topics} />)
     expect(topicsHtml).toContain('data-topic-count="3"')
     expect(topicsHtml).toContain('data-topic-row="technology"')

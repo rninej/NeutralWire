@@ -63,7 +63,11 @@ export function CountriesIndexView({ countries }: { countries: CountryHub[] }) {
         {rows.length} country {rows.length === 1 ? 'hub' : 'hubs'} built from the
         outlets in NeutralWire data. Countries with the newest coverage are
         listed first. Each hub shows its outlet count, story count, left,
-        centre and right split, top compare pairs and latest stories.
+        centre and right split, top compare pairs and latest stories. Splits
+        are shares of story-lean mentions and add to 100 after rounding.{' '}
+        <Link href="/method" className="font-semibold underline underline-offset-2">
+          How we count
+        </Link>
       </p>
 
       {rows.length === 0 ? (
@@ -87,10 +91,20 @@ export function CountriesIndexView({ countries }: { countries: CountryHub[] }) {
                 >
                   {hub.name} news coverage
                 </Link>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p
+                  data-split-check
+                  data-split-total={hub.leanSplit.total}
+                  data-split-left-percent={hub.leanSplit.percents.left}
+                  data-split-center-percent={hub.leanSplit.percents.center}
+                  data-split-right-percent={hub.leanSplit.percents.right}
+                  className="mt-1 text-xs text-muted-foreground"
+                >
                   {hub.outletCount} {hub.outletCount === 1 ? 'outlet' : 'outlets'} ·{' '}
                   {hub.storyCount} {hub.storyCount === 1 ? 'story' : 'stories'} ·{' '}
-                  {hub.leanSplit.percents.left}% left · latest {formatHubDate(hub.latestSeen)}
+                  {hub.leanSplit.percents.left}% left ·{' '}
+                  {hub.leanSplit.percents.center}% centre ·{' '}
+                  {hub.leanSplit.percents.right}% right · latest{' '}
+                  {formatHubDate(hub.latestSeen)}
                 </p>
               </div>
               <span className="whitespace-nowrap rounded-md bg-muted/60 px-2 py-1 text-xs font-semibold text-muted-foreground">

@@ -6,6 +6,7 @@ import {
   allStoriesPageCount,
 } from '@/lib/all-stories'
 import { buildTopStoriesSearchScript } from '@/lib/top-stories'
+import { splitPercentages } from '@/lib/lean-split.mjs'
 
 /**
  * Server-rendered top 20 stories with their left/centre/right outlet split,
@@ -68,28 +69,36 @@ export function LatestStoryLinks() {
         data-top-stories-list
         className="divide-y divide-border border-y border-border"
       >
-        {stories.map((story) => (
-          <li
-            key={story.id}
-            data-top-story
-            data-story-id={story.id}
-            className="flex flex-col gap-0.5 py-1.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3"
-          >
-            <Link
-              href={`/story/${encodeURIComponent(story.id)}`}
-              className="text-xs font-medium hover:underline"
+        {stories.map((story) => {
+          const percents = splitPercentages(story.counts)
+          const total =
+            story.counts.left + story.counts.center + story.counts.right
+          const splitAttr = `${total},${percents.left},${percents.center},${percents.right}`
+          return (
+            <li
+              key={story.id}
+              data-top-story
+              data-story-id={story.id}
+              className="flex flex-col gap-0.5 py-1.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3"
             >
-              {story.title}
-            </Link>
-            <span
-              data-story-split
-              className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
-            >
-              Left {story.counts.left} · Centre {story.counts.center} · Right{' '}
-              {story.counts.right}
-            </span>
-          </li>
-        ))}
+              <Link
+                href={`/story/${encodeURIComponent(story.id)}`}
+                className="text-xs font-medium hover:underline"
+              >
+                {story.title}
+              </Link>
+              <span
+                data-story-split
+                data-split={splitAttr}
+                className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
+              >
+                Left {story.counts.left} · Centre {story.counts.center} · Right{' '}
+                {story.counts.right} ({percents.left}% · {percents.center}% ·{' '}
+                {percents.right}%)
+              </span>
+            </li>
+          )
+        })}
       </ul>
       {stories.length === 0 ? (
         <p className="mt-2 text-xs text-muted-foreground">

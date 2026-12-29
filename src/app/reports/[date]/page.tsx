@@ -10,6 +10,7 @@ import {
   type ReportLean,
 } from '@/lib/reports-data'
 import { SITE_NAME } from '@/lib/site'
+import { splitPercentages } from '@/lib/lean-split.mjs'
 
 export const dynamic = 'force-static'
 export const dynamicParams = false
@@ -91,10 +92,13 @@ function jsonLdFor(day: ReportDay): string {
 }
 
 export function DailyReportView({ day }: { day: ReportDay }) {
-  const maxLean = Math.max(
-    1,
-    ...REPORT_LEANS.map((lean) => day.storiesByLean[lean] || 0),
-  )
+  const leanCounts = {
+    left: day.storiesByLean.left || 0,
+    center: day.storiesByLean.center || 0,
+    right: day.storiesByLean.right || 0,
+  }
+  const mentionTotal = leanCounts.left + leanCounts.center + leanCounts.right
+  const leanPercents = splitPercentages(leanCounts)
   const storyWord = day.storyCount === 1 ? 'story' : 'stories'
   const outletWord = day.outletCount === 1 ? 'outlet' : 'outlets'
   const previousLabel = day.previousDate ? formatReportDateKey(day.previousDate) : ''
@@ -132,34 +136,50 @@ export function DailyReportView({ day }: { day: ReportDay }) {
 
       <section
         data-report-lean-split
+        data-split-check
+        data-split-total={mentionTotal}
+        data-split-left-percent={leanPercents.left}
+        data-split-center-percent={leanPercents.center}
+        data-split-right-percent={leanPercents.right}
         aria-labelledby="report-lean-heading"
         className="rounded-2xl border border-border bg-card/40 p-5"
       >
         <h2 id="report-lean-heading" className="mb-1 text-lg font-bold">
-          Split of stories by lean
+          Split of story-lean mentions
         </h2>
-        <p className="mb-4 text-xs leading-relaxed text-muted-foreground">
-          Number of stories with at least one outlet in each lean. A story can
-          count in more than one lean.
+        <p className="mb-2 text-xs leading-relaxed text-muted-foreground">
+          Share of {mentionTotal} story-lean mentions from the day&apos;s{' '}
+          {day.storyCount} {storyWord}. Each story adds one mention for each
+          lean present among its outlets. Stories with no lean label are left
+          out. Shares add to 100 after rounding.{' '}
+          <a href="/method" className="font-semibold underline underline-offset-2">
+            How we count
+          </a>
+          .
         </p>
         <div className="space-y-3">
           {REPORT_LEANS.map((lean) => {
-            const count = day.storiesByLean[lean] || 0
-            const width = Math.round((count / maxLean) * 100)
+            const count = leanCounts[lean]
+            const percent = leanPercents[lean]
             return (
-              <div key={lean} data-report-lean-row={lean}>
+              <div
+                key={lean}
+                data-report-lean-row={lean}
+                data-report-lean-percent={percent}
+              >
                 <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
                   <span className="font-semibold">{REPORT_LEAN_LABELS[lean]}</span>
                   <span>
-                    <strong data-report-lean-count={lean}>{count}</strong>{' '}
-                    {count === 1 ? 'story' : 'stories'}
+                    <strong data-report-lean-percent-label={lean}>{percent}%</strong>{' '}
+                    · <strong data-report-lean-count={lean}>{count}</strong>{' '}
+                    {count === 1 ? 'mention' : 'mentions'}
                   </span>
                 </div>
                 <div className="h-3 w-full overflow-hidden rounded-full bg-muted">
                   <div
                     data-report-lean-bar={lean}
                     className={`h-full rounded-full ${LEAN_BAR_COLORS[lean]}`}
-                    style={{ width: `${width}%` }}
+                    style={{ width: `${percent}%` }}
                   />
                 </div>
               </div>
@@ -226,7 +246,11 @@ export function DailyReportView({ day }: { day: ReportDay }) {
           This is a snapshot count of stories dated {day.humanDate} in the
           NeutralWire dataset, not a judgement about what is true or which
           outlet is right. Lean labels describe an outlet&apos;s general
-          editorial stance, not a single story.
+          editorial stance, not a single story.{' '}
+          <a href="/method" className="font-semibold underline underline-offset-2">
+            How we count
+          </a>
+          .
         </p>
       </section>
 

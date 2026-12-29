@@ -26,15 +26,28 @@ export function LeanSplit({ split, storyCount }: { split: HubLeanSplit; storyCou
       data-lean-left={split.counts.left}
       data-lean-center={split.counts.center}
       data-lean-right={split.counts.right}
+      data-lean-total={split.total}
+      data-split-check
+      data-split-total={split.total}
+      data-split-left-percent={split.percents.left}
+      data-split-center-percent={split.percents.center}
+      data-split-right-percent={split.percents.right}
       aria-labelledby="hub-lean-split-heading"
       className="mb-8"
     >
       <h2 id="hub-lean-split-heading" className="mb-1 text-lg font-bold">
         Left, centre and right split
       </h2>
+      <p className="mb-2 text-xs leading-relaxed text-muted-foreground">
+        Share of {split.total} story-lean mentions from {storyCount}{' '}
+        {storyCount === 1 ? 'story' : 'stories'}. Each story adds one mention
+        for each lean present among its outlets. Stories with no lean label are
+        left out. Shares add to 100 after rounding.
+      </p>
       <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
-        Share of the {storyCount} {storyCount === 1 ? 'story' : 'stories'} covered
-        by an outlet in each lean. A story can count in more than one lean.
+        <Link href="/method" className="font-semibold underline underline-offset-2">
+          How we count
+        </Link>
       </p>
       <div className="space-y-3">
         {HUB_LEAN_ROWS.map((row) => {
@@ -51,7 +64,7 @@ export function LeanSplit({ split, storyCount }: { split: HubLeanSplit; storyCou
                 <span className={`font-semibold ${row.text}`}>{row.label}</span>
                 <span className="text-xs text-muted-foreground">
                   <strong className="font-semibold text-foreground">{percent}%</strong>{' '}
-                  of stories ({count} of {storyCount})
+                  of mentions ({count} of {split.total})
                 </span>
               </div>
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">

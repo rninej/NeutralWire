@@ -16,6 +16,7 @@ import {
 } from '../src/lib/outlet-pages'
 import { buildOutletSlugs } from '../src/lib/outlet-slugs'
 import { STORY_PAGE_LIMIT } from '../src/lib/story-pages'
+import { splitPercentages } from '../src/lib/lean-split.mjs'
 import type { ComparePair } from '../src/lib/compare-pages'
 
 const OUTLETS = [
@@ -245,15 +246,15 @@ if (fs.existsSync(OUT) && fs.existsSync(OPEN_DATA_FILE) && fs.existsSync(STORY_P
         for (const lean of leans as Set<'left' | 'center' | 'right'>) storyLeans[lean] += 1
       }
 
-      const percent = (count: number) => (storyCount > 0 ? Math.round((count / storyCount) * 100) : 0)
+      const percents = splitPercentages(storyLeans)
       return {
         storyCount,
         latestSeen,
         tenPlusPartners: [...shared.values()].filter((count) => count >= 10).length,
         partnerLeans: {
-          left: { storyCount: storyLeans.left, sharePercent: percent(storyLeans.left) },
-          center: { storyCount: storyLeans.center, sharePercent: percent(storyLeans.center) },
-          right: { storyCount: storyLeans.right, sharePercent: percent(storyLeans.right) },
+          left: { storyCount: storyLeans.left, sharePercent: percents.left },
+          center: { storyCount: storyLeans.center, sharePercent: percents.center },
+          right: { storyCount: storyLeans.right, sharePercent: percents.right },
         },
       }
     }

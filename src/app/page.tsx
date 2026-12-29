@@ -111,6 +111,9 @@ export default async function HomePage() {
             <Link href="/media-bias-chart" className="hover:underline">
               Media bias chart
             </Link>
+            <Link href="/method" className="hover:underline">
+              How we count
+            </Link>
             <Link href="/embed/docs" className="hover:underline">
               Embed widget
             </Link>

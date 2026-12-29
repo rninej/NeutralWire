@@ -193,6 +193,7 @@ describe('home top stories and search index', () => {
               outlets: ['BBC News'],
               leans: ['center'],
               counts: { left: 0, center: 1, right: 0 },
+              percents: { left: 0, center: 100, right: 0 },
             },
             {
               id: 'b',
@@ -201,6 +202,7 @@ describe('home top stories and search index', () => {
               outlets: ['CNN'],
               leans: ['left'],
               counts: { left: 1, center: 0, right: 0 },
+              percents: { left: 100, center: 0, right: 0 },
             },
           ],
         }),
