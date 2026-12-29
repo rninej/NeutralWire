@@ -160,7 +160,7 @@ export function OutletPageView({
   const partnerLeanPercents = splitPercentages(partnerLeanCounts)
 
   return (
-    <div className="mx-auto min-h-screen max-w-3xl px-4 py-10 lg:px-6">
+    <main id="main-content" tabIndex={-1} className="mx-auto min-h-screen max-w-3xl px-4 py-10 outline-none lg:px-6">
       <Link
         href="/outlets"
         className="mb-8 inline-flex items-center gap-2 text-sm text-muted-foreground hover:underline"
@@ -497,7 +497,7 @@ export function OutletPageView({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: faqJsonLd }}
       />
-    </div>
+    </main>
   )
 }
 

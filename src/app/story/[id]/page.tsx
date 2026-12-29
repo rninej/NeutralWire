@@ -300,6 +300,8 @@ export default async function StoryPage({ params }: StoryProps) {
           <img
             src={heroSrc}
             alt={topic.title}
+            width={1200}
+            height={630}
             className="aspect-[1200/630] w-full bg-muted object-cover"
             loading="eager"
             fetchPriority="high"

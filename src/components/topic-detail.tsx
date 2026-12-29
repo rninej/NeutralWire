@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PremiumDiamond } from '@/components/premium-ui'
+import { useFocusTrap } from '@/lib/use-focus-trap'
 import { parseSummarySections } from '@/lib/summary-sections'
 import { dedupeArticles } from '@/lib/topic-dedupe'
 import {
@@ -252,6 +253,7 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
   // Ask AI never appeared (user-reported on first-visit free accounts,
   // exactly when the cookie banner is mounted).
   const dialogRef = React.useRef<HTMLDivElement | null>(null)
+  useFocusTrap(dialogRef)
 
   // ── Swipe-down-to-close (mobile sheet gesture) ──
   // The article opens as a full-screen sheet; the universal mobile
@@ -720,7 +722,7 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
             controls align to the SAME max-w-3xl reading column as the
             article text below — a real article-page header. */}
         <div className="mx-auto flex h-11 w-full max-w-3xl items-center gap-2 px-4 lg:px-6">
-        <Button variant="ghost" size="sm" onClick={onClose} className="gap-1.5 flex-shrink-0">
+        <Button variant="ghost" size="sm" onClick={onClose} className="gap-1.5 flex-shrink-0" data-autofocus>
           <X className="h-4 w-4" />
           <span className="hidden sm:inline">Close</span>
         </Button>
@@ -951,7 +953,9 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
                   ? `/api/img?url=${encodeURIComponent(imageUrl!)}`
                   : imageUrl!
               }
-              alt=""
+              alt={topic.title}
+              width={1200}
+              height={630}
               className="h-full w-full object-cover"
               initial={{ scale: 1.05 }}
               animate={{ scale: 1 }}
@@ -969,7 +973,7 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
                 article — never on the home feed — on the left side of the
                 image). The pill positions itself absolutely. */}
             <div className="pointer-events-none absolute bottom-2 right-2 z-[1] flex items-center gap-1.5 rounded-lg bg-black/55 py-1 pl-1.5 pr-2 backdrop-blur-[2px]">
-              <img src="/icon-192.png" alt="" className="h-4 w-4 rounded-[4px]" />
+              <img src="/icon-192.png" alt="" width={192} height={192} className="h-4 w-4 rounded-[4px]" />
               <span className="text-[10px] font-extrabold uppercase leading-none tracking-[0.14em] text-white">
                 NeutralWire
               </span>
@@ -1578,8 +1582,9 @@ function SourceNameWithRating({
 }) {
   const [open, setOpen] = React.useState(false)
   const popoverRef = React.useRef<HTMLDivElement | null>(null)
+  const triggerRef = React.useRef<HTMLButtonElement | null>(null)
 
-  // Close on outside click
+  // Close on outside click or Escape (returns focus to the source button).
   React.useEffect(() => {
     if (!open) return
     const handler = (e: MouseEvent) => {
@@ -1587,8 +1592,18 @@ function SourceNameWithRating({
         setOpen(false)
       }
     }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false)
+        triggerRef.current?.focus()
+      }
+    }
     document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', handler)
+      document.removeEventListener('keydown', onKey)
+    }
   }, [open])
 
   // Look up the rating (client-side, from the static data file)
@@ -1601,7 +1616,9 @@ function SourceNameWithRating({
   return (
     <div ref={popoverRef} className="relative inline-block">
       <button
+        ref={triggerRef}
         type="button"
+        aria-expanded={open}
         onClick={(e) => {
           e.preventDefault()
           e.stopPropagation()
@@ -1669,6 +1686,20 @@ function SourceNameWithRating({
 // with its leaning + link — as Markdown, plain text, JSON or PDF.
 function ExportButton({ topicId }: { topicId: string }) {
   const [open, setOpen] = React.useState(false)
+  const menuRef = React.useRef<HTMLDivElement | null>(null)
+  useFocusTrap(menuRef, open)
+
+  React.useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopImmediatePropagation()
+        setOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
 
   return (
     <div className="relative flex-shrink-0">
@@ -1690,11 +1721,12 @@ function ExportButton({ topicId }: { topicId: string }) {
             className="fixed inset-0 z-10 cursor-default"
             onClick={() => setOpen(false)}
           />
-          <div className="absolute right-0 top-full z-20 mt-1.5 w-44 overflow-hidden rounded-lg border bg-background shadow-lg">
+          <div ref={menuRef} role="menu" aria-label="Export story" className="absolute right-0 top-full z-20 mt-1.5 w-44 overflow-hidden rounded-lg border bg-background shadow-lg">
             {(['pdf', 'md', 'txt', 'json'] as const).map((f) => (
               <button
                 key={f}
                 type="button"
+                role="menuitem"
                 onClick={() => {
                   setOpen(false)
                   window.location.href = `/api/export/${encodeURIComponent(topicId)}?format=${f}`

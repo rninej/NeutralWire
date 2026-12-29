@@ -34,6 +34,7 @@
 import * as React from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useFocusTrap } from '@/lib/use-focus-trap'
 import { ChevronDown, Search, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ScrollHint } from './scroll-arrow'
@@ -540,6 +541,8 @@ function CategorySheet({
   onSelect,
   country,
 }: SubtopicNavProps & { open: boolean; onClose: () => void }) {
+  const sheetRef = React.useRef<HTMLDivElement | null>(null)
+  useFocusTrap(sheetRef, open)
   // Escape closes — standard sheet behaviour.
   React.useEffect(() => {
     if (!open) return
@@ -572,6 +575,7 @@ function CategorySheet({
         >
           {createPortal(
             <motion.div
+              ref={sheetRef}
               className="fixed inset-0 z-[70]"
               role="dialog"
               aria-modal="true"

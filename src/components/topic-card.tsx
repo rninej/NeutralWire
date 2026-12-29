@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useFocusTrap } from '@/lib/use-focus-trap'
 import { createPortal } from 'react-dom'
 import {
   motion,
@@ -113,6 +114,8 @@ function NWMark({ withText = true }: { withText?: boolean }) {
       <img
         src="/icon-192.png"
         alt=""
+        width={192}
+        height={192}
         loading="lazy"
         decoding="async"
         className="h-3.5 w-3.5 rounded-[3px]"
@@ -307,6 +310,16 @@ function TopicCard({ topic, variant = 'default', onOpenDetail, onDismiss, index 
     // the handoff BEFORE opening — the article then starts with the video
     // already rolling instead of the photo + Watch square (user spec).
     // Synchronous so it lands before any state update flushes.
+    if (showVideoPreview) armVideoIfPlaying(topic.topicId)
+    onOpenDetail?.(topic)
+  }
+
+  // Keyboard activation: the outer card wrapper gets tabIndex 0 from Framer
+  // Motion's whileTap, so Enter/Space on it opens the same story dialog as a click.
+  const handleCardKeyDown = (e: React.KeyboardEvent) => {
+    if (e.target !== e.currentTarget) return
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
     if (showVideoPreview) armVideoIfPlaying(topic.topicId)
     onOpenDetail?.(topic)
   }
@@ -532,13 +545,13 @@ function TopicCard({ topic, variant = 'default', onOpenDetail, onDismiss, index 
     // bottom, so cards in one row align their footers on desktop.
     if (!onDismiss) {
       return (
-        <motion.div {...cardMotion} className="group card-glow card-lift h-full rounded-lg" style={glowStyle}>
+        <motion.div {...cardMotion} className="group card-glow card-lift h-full rounded-lg" style={glowStyle} onKeyDown={onOpenDetail ? handleCardKeyDown : undefined}>
           {content}
         </motion.div>
       )
     }
     return (
-      <motion.div {...cardMotion} className="group card-glow card-lift h-full rounded-lg" style={glowStyle}>
+      <motion.div {...cardMotion} className="group card-glow card-lift h-full rounded-lg" style={glowStyle} onKeyDown={onOpenDetail ? handleCardKeyDown : undefined}>
         <div className="relative h-full">
           {/* Red glow background — intensifies with swipe distance.
               Uses bg-red-500 (a solid red) with a motion-driven opacity
@@ -619,7 +632,9 @@ function TopicCard({ topic, variant = 'default', onOpenDetail, onDismiss, index 
           <div className="relative w-24 min-h-[96px] shrink-0 overflow-hidden bg-muted">
             <img
               src={proxyImage(imageUrl!)}
-              alt=""
+              alt={topic.title}
+              width={1200}
+              height={720}
               loading="lazy"
               decoding="async"
               className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.08]"
@@ -678,7 +693,9 @@ function TopicCard({ topic, variant = 'default', onOpenDetail, onDismiss, index 
           <div className="relative w-full overflow-hidden bg-muted aspect-video">
             <img
               src={proxyImage(imageUrl!)}
-              alt=""
+              alt={topic.title}
+              width={1200}
+              height={720}
               loading="lazy"
               decoding="async"
               className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.08]"
@@ -741,7 +758,9 @@ function TopicCard({ topic, variant = 'default', onOpenDetail, onDismiss, index 
         <div className="relative w-full overflow-hidden bg-muted aspect-[16/10] lg:aspect-[16/9]">
           <img
             src={proxyImage(imageUrl!)}
-            alt=""
+            alt={topic.title}
+            width={1200}
+            height={750}
             loading="eager"
             decoding="async"
             fetchPriority="high"
@@ -827,7 +846,9 @@ function TopicCard({ topic, variant = 'default', onOpenDetail, onDismiss, index 
         >
           <img
             src={proxyImage(imageUrl!)}
-            alt=""
+            alt={topic.title}
+            width={1200}
+            height={750}
             loading={variant === 'featured' ? 'eager' : 'lazy'}
             decoding="async"
             fetchPriority={variant === 'featured' ? 'high' : 'low'}
@@ -936,6 +957,8 @@ const LEANING_LABELS: Record<string, { label: string; cls: string; color: string
 }
 
 function SourcesPopup({ topic, onClose }: { topic: TopicArticle; onClose: () => void }) {
+  const dialogRef = React.useRef<HTMLDivElement | null>(null)
+  useFocusTrap(dialogRef)
   const hasArticles = topic.articles && topic.articles.length > 0
   const [fullTopic, setFullTopic] = React.useState<TopicArticle | null>(hasArticles ? topic : null)
   const [loading, setLoading] = React.useState(!hasArticles)
@@ -1001,6 +1024,7 @@ function SourcesPopup({ topic, onClose }: { topic: TopicArticle; onClose: () => 
           desktop. bg-background/85 + backdrop-blur-2xl = frosted glass that
           shows the (blurred) page behind it instead of a flat black overlay. */}
       <motion.div
+        ref={dialogRef}
         className="flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-2xl border border-border/60 bg-background/85 shadow-2xl backdrop-blur-2xl sm:max-w-lg sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
         initial={{ y: 48, opacity: 0, scale: 0.98 }}

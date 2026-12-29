@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useFocusTrap } from '@/lib/use-focus-trap'
 import {
   X,
   UserCircle,
@@ -105,6 +106,7 @@ interface HistoryEntry {
 
 export function UserPage({ onClose }: UserPageProps) {
   const pageRef = React.useRef<HTMLDivElement | null>(null)
+  useFocusTrap(pageRef)
   const sub = useSubscription()
 
   // ── Active tab (persisted for the session so reopening lands where
@@ -1043,7 +1045,9 @@ function HistoryItem({ entry }: { entry: HistoryEntry }) {
       {entry.i && !imgError ? (
         <img
           src={`/api/img?url=${encodeURIComponent(entry.i)}`}
-          alt=""
+          alt={entry.t || 'Story image'}
+          width={96}
+          height={96}
           className="h-11 w-11 shrink-0 rounded-md object-cover"
           onError={() => setImgError(true)}
         />
