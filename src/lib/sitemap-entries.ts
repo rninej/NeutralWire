@@ -41,6 +41,8 @@ export function buildSitemapEntries(
     compareEmbedPairs?: readonly (string | { pair?: unknown; key?: unknown })[]
     reportDates?: readonly string[]
     dateDates?: readonly string[]
+    countrySlugs?: readonly (string | { slug?: unknown })[]
+    topicSlugs?: readonly (string | { slug?: unknown })[]
     now?: Date
     maxStories?: number
   },
@@ -78,6 +80,52 @@ export function buildSitemapEntries(
     changeFrequency: 'weekly',
     priority: 0.6,
   })
+  entries.push({
+    url: `${base}/countries`,
+    lastModified: now,
+    changeFrequency: 'weekly',
+    priority: 0.7,
+  })
+  entries.push({
+    url: `${base}/topics`,
+    lastModified: now,
+    changeFrequency: 'weekly',
+    priority: 0.7,
+  })
+  const seenCountrySlugs = new Set<string>()
+  for (const entry of opts.countrySlugs ?? []) {
+    const slug =
+      typeof entry === 'string'
+        ? entry.trim()
+        : entry && typeof entry === 'object'
+          ? (typeof entry.slug === 'string' ? entry.slug.trim() : '')
+          : ''
+    if (!/^[a-z0-9-]+$/.test(slug) || seenCountrySlugs.has(slug)) continue
+    seenCountrySlugs.add(slug)
+    entries.push({
+      url: `${base}/country/${slug}`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.6,
+    })
+  }
+  const seenTopicSlugs = new Set<string>()
+  for (const entry of opts.topicSlugs ?? []) {
+    const slug =
+      typeof entry === 'string'
+        ? entry.trim()
+        : entry && typeof entry === 'object'
+          ? (typeof entry.slug === 'string' ? entry.slug.trim() : '')
+          : ''
+    if (!/^[a-z0-9-]+$/.test(slug) || seenTopicSlugs.has(slug)) continue
+    seenTopicSlugs.add(slug)
+    entries.push({
+      url: `${base}/topic/${slug}`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.6,
+    })
+  }
   entries.push({
     url: `${base}/free-ground-news-alternative`,
     lastModified: now,

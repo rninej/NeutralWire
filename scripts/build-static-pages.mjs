@@ -361,6 +361,25 @@ function postprocess() {
   const catalogOutlets = Array.isArray(catalog.outlets) ? catalog.outlets : []
   const catalogPairs = Array.isArray(catalog.pairs) ? catalog.pairs : []
   const catalogDates = Array.isArray(catalog.dates) ? catalog.dates : []
+  const catalogCountries = Array.isArray(catalog.countries) ? catalog.countries : []
+  const hubsFile = path.join(ROOT, 'public', 'data', 'hubs.json')
+  if (!fs.existsSync(hubsFile)) {
+    throw new Error('public/data/hubs.json is missing')
+  }
+  const hubs = JSON.parse(fs.readFileSync(hubsFile, 'utf8'))
+  const hubCountries = Array.isArray(hubs.countries) ? hubs.countries : []
+  const hubTopics = Array.isArray(hubs.topics) ? hubs.topics : []
+  if (hubCountries.length === 0) {
+    throw new Error('hubs.json has no country hubs')
+  }
+  if (hubTopics.length === 0) {
+    throw new Error('hubs.json has no topic hubs')
+  }
+  if (catalogCountries.length !== hubCountries.length) {
+    throw new Error(
+      `feeds.json has ${catalogCountries.length} country feeds, expected ${hubCountries.length}`,
+    )
+  }
   if (catalogOutlets.length !== outletPages.length) {
     throw new Error(
       `feeds.json has ${catalogOutlets.length} outlet feeds, expected ${outletPages.length}`,
@@ -425,6 +444,7 @@ function postprocess() {
     }
   }
   verifyFeedKind('outlet', catalogOutlets, path.join(OUT, 'feed', 'outlet'), 30)
+  verifyFeedKind('country', catalogCountries, path.join(OUT, 'feed', 'country'), 30)
   verifyFeedKind('compare', catalogPairs, path.join(OUT, 'feed', 'compare'), 30)
   verifyFeedKind('date', catalogDates, path.join(OUT, 'feed', 'date'), 0)
 
@@ -437,7 +457,7 @@ function postprocess() {
     throw new Error(`out/feeds/index.html is ${feedsIndexSize} bytes, over the 400 KB limit`)
   }
   const feedsHtml = fs.readFileSync(feedsIndexPath, 'utf8')
-  for (const entry of [...catalogOutlets, ...catalogPairs, ...catalogDates]) {
+  for (const entry of [...catalogOutlets, ...catalogCountries, ...catalogPairs, ...catalogDates]) {
     if (!feedsHtml.includes(entry.feedPath)) {
       throw new Error(`out/feeds/index.html is missing ${entry.feedPath}`)
     }
@@ -450,7 +470,70 @@ function postprocess() {
     throw new Error(`sitemap.xml must not list RSS feed files (found ${sitemapFeedXml[0]})`)
   }
   console.log(
-    `[pages-build] verified ${catalogOutlets.length} outlet feeds, ${catalogPairs.length} compare feeds and ${catalogDates.length} date feeds (${feedsIndexSize} byte /feeds/ index)`,
+    `[pages-build] verified ${catalogOutlets.length} outlet feeds, ${catalogCountries.length} country feeds, ${catalogPairs.length} compare feeds and ${catalogDates.length} date feeds (${feedsIndexSize} byte /feeds/ index)`,
+  )
+
+  const countriesIndexPath = path.join(OUT, 'countries', 'index.html')
+  if (!fs.existsSync(countriesIndexPath)) {
+    throw new Error('out/countries/index.html is missing from the static export')
+  }
+  const countriesIndexHtml = fs.readFileSync(countriesIndexPath, 'utf8')
+  const countryRows = (countriesIndexHtml.match(/data-country-row=/g) || []).length
+  if (countryRows !== hubCountries.length) {
+    throw new Error(
+      `out/countries/index.html lists ${countryRows} country hubs, expected ${hubCountries.length}`,
+    )
+  }
+  for (const hub of hubCountries) {
+    const slug = typeof hub?.slug === 'string' ? hub.slug : ''
+    if (!/^[a-z0-9-]+$/.test(slug)) {
+      throw new Error(`hubs.json has invalid country slug ${JSON.stringify(hub?.slug)}`)
+    }
+    if (!fs.existsSync(path.join(OUT, 'country', slug, 'index.html'))) {
+      throw new Error(`out/country/${slug}/index.html is missing from the static export`)
+    }
+    if (!countriesIndexHtml.includes(`/country/${slug}`)) {
+      throw new Error(`out/countries/index.html is missing /country/${slug}`)
+    }
+    if (!sitemapLocs.includes(`https://neutralwire.org/country/${slug}`)) {
+      throw new Error(`sitemap.xml is missing /country/${slug}`)
+    }
+  }
+  if (!sitemapLocs.includes('https://neutralwire.org/countries')) {
+    throw new Error('sitemap.xml is missing /countries')
+  }
+
+  const topicsIndexPath = path.join(OUT, 'topics', 'index.html')
+  if (!fs.existsSync(topicsIndexPath)) {
+    throw new Error('out/topics/index.html is missing from the static export')
+  }
+  const topicsIndexHtml = fs.readFileSync(topicsIndexPath, 'utf8')
+  const topicRows = (topicsIndexHtml.match(/data-topic-row=/g) || []).length
+  if (topicRows !== hubTopics.length) {
+    throw new Error(
+      `out/topics/index.html lists ${topicRows} topic hubs, expected ${hubTopics.length}`,
+    )
+  }
+  for (const hub of hubTopics) {
+    const slug = typeof hub?.slug === 'string' ? hub.slug : ''
+    if (!/^[a-z0-9-]+$/.test(slug)) {
+      throw new Error(`hubs.json has invalid topic slug ${JSON.stringify(hub?.slug)}`)
+    }
+    if (!fs.existsSync(path.join(OUT, 'topic', slug, 'index.html'))) {
+      throw new Error(`out/topic/${slug}/index.html is missing from the static export`)
+    }
+    if (!topicsIndexHtml.includes(`/topic/${slug}`)) {
+      throw new Error(`out/topics/index.html is missing /topic/${slug}`)
+    }
+    if (!sitemapLocs.includes(`https://neutralwire.org/topic/${slug}`)) {
+      throw new Error(`sitemap.xml is missing /topic/${slug}`)
+    }
+  }
+  if (!sitemapLocs.includes('https://neutralwire.org/topics')) {
+    throw new Error('sitemap.xml is missing /topics')
+  }
+  console.log(
+    `[pages-build] verified ${hubCountries.length} country hubs and ${hubTopics.length} topic hubs`,
   )
 
   const finalFiles = walkFiles(OUT)

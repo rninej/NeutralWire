@@ -157,13 +157,32 @@ function addFeedXmlFiles(dir, prefix) {
 addFeedXmlFiles(path.join(ROOT, 'out', 'feed', 'outlet'), '/feed/outlet')
 addFeedXmlFiles(path.join(ROOT, 'out', 'feed', 'compare'), '/feed/compare')
 addFeedXmlFiles(path.join(ROOT, 'out', 'feed', 'date'), '/feed/date')
+addFeedXmlFiles(path.join(ROOT, 'out', 'feed', 'country'), '/feed/country')
+
+// Country and topic hubs are static output. Add both indexes and every hub
+// page so a new or changed hub is pinged after each refresh.
+for (const [dirName, indexName, prefix] of [
+  ['country', 'countries', '/country'],
+  ['topic', 'topics', '/topic'],
+]) {
+  if (fs.existsSync(path.join(ROOT, 'out', indexName, 'index.html'))) {
+    urls.add(`${ORIGIN}/${indexName}`)
+  }
+  const hubDir = path.join(ROOT, 'out', dirName)
+  if (!fs.existsSync(hubDir)) continue
+  for (const entry of fs.readdirSync(hubDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    if (!fs.existsSync(path.join(hubDir, entry.name, 'index.html'))) continue
+    urls.add(`${ORIGIN}${prefix}/${encodeURIComponent(entry.name)}`)
+  }
+}
 
 const list = [...urls].slice(0, maxUrls)
 if (list.length === 0) {
   console.log('[indexnow] no changed story, compare, report or feed URLs')
   process.exit(0)
 }
-console.log(`[indexnow] pinging ${list.length} changed story/compare/report/feed URL(s)`)
+console.log(`[indexnow] pinging ${list.length} changed story/compare/report/hub/feed URL(s)`)
 const result = spawnSync('node', ['scripts/indexnow-ping.mjs', '--urls', list.join(',')], {
   cwd: ROOT,
   stdio: 'inherit',

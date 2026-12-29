@@ -17,6 +17,7 @@ import { buildDailyReports } from '../src/lib/reports-core.mjs'
 import { buildDateArchive } from '../src/lib/date-archive-core.mjs'
 import { buildOutletStoriesIndex } from '../src/lib/outlet-stories-core.mjs'
 import { buildFeedCatalog } from '../src/lib/feeds-core.mjs'
+import { buildHubCatalog } from '../src/lib/hubs-core.mjs'
 
 const ROOT = process.cwd()
 const DATA_DIR = path.join(ROOT, 'public', 'data')
@@ -181,10 +182,30 @@ function main() {
     compareIds: storyIds.slice(0, COMPARE_SNAPSHOT_STORY_LIMIT),
     updatedAt: new Date().toISOString(),
   })
-  const feedsFile = path.join(DATA_DIR, 'feeds.json')
-  fs.writeFileSync(feedsFile, JSON.stringify(feeds))
+  // Country and topic hubs. The country feeds are added to the same feed
+  // catalog so /feeds/, the country feed route and build validation share one
+  // source of truth.
+  const hubs = buildHubCatalog(openData, stories, feeds.pairs, {
+    updatedAt: new Date().toISOString(),
+  })
+  const hubsFile = path.join(DATA_DIR, 'hubs.json')
+  fs.writeFileSync(
+    hubsFile,
+    JSON.stringify({ updatedAt: hubs.updatedAt, countries: hubs.countries, topics: hubs.topics }),
+  )
   console.log(
-    `[open-data] wrote ${feeds.outlets.length} outlet feeds, ${feeds.pairs.length} compare pair feeds and ${feeds.dates.length} date feeds to public/data/feeds.json (${(
+    `[open-data] wrote ${hubs.countries.length} country hubs and ${hubs.topics.length} topic hubs to public/data/hubs.json (${(
+      fs.statSync(hubsFile).size / 1024
+    ).toFixed(0)} KB)`,
+  )
+
+  const feedsFile = path.join(DATA_DIR, 'feeds.json')
+  fs.writeFileSync(
+    feedsFile,
+    JSON.stringify({ ...feeds, countries: hubs.countryFeeds }),
+  )
+  console.log(
+    `[open-data] wrote ${feeds.outlets.length} outlet feeds, ${hubs.countryFeeds.length} country feeds, ${feeds.pairs.length} compare pair feeds and ${feeds.dates.length} date feeds to public/data/feeds.json (${(
       fs.statSync(feedsFile).size / 1024
     ).toFixed(0)} KB)`,
   )
