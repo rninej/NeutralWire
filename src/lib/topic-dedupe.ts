@@ -8,6 +8,7 @@
  */
 
 import type { TopicArticle, FeedArticle } from '@/lib/news-aggregator'
+import { filterArticlesByFit } from '@/lib/story-fit'
 
 /** Normalize a link for comparison: same host + path, no tracking query. */
 export function normalizeArticleLink(link: string | null | undefined): string {
@@ -51,7 +52,8 @@ export function dedupeArticles<T extends FeedArticle>(articles: T[]): T[] {
 export function dedupeTopic<T extends TopicArticle>(topic: T): T {
   if (!topic || typeof topic !== 'object') return topic
   const raw = Array.isArray(topic.articles) ? topic.articles : []
-  const articles = dedupeArticles(raw)
+  const deduped = dedupeArticles(raw)
+  const articles = filterArticlesByFit(topic.title || '', deduped).articles as T['articles']
   if (articles.length === raw.length) return topic
   let leanLeft = 0
   let leanCenter = 0
