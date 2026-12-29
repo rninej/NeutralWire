@@ -8,9 +8,113 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import { filterArticlesByFit, FIT_THRESHOLDS } from '../src/lib/story-fit.mjs'
 
 const ROOT = process.cwd()
 const OUT = path.join(ROOT, 'public', 'data')
+
+// ── Headline-fit build report ────────────────────────────────────────────
+// Every topic goes through filterArticlesByFit() before it is written to
+// public/data. Rejected headlines and the reason are kept here and written
+// to public/data/grouping-report.json so the grouping can be checked live.
+const FIT_TOPIC_STATS = new Map()
+const FIT_REJECTED = new Map()
+const REASON_TEXT = {
+  number_mismatch: 'The headline and story title carry different numbers',
+  weak_token_overlap: 'Only weak or common words overlap; no shared named entity or number',
+  no_shared_specific_token: 'No shared named entity, number or specific token',
+}
+
+function leanCounts(articles) {
+  const out = { left: 0, center: 0, right: 0 }
+  for (const a of articles || []) {
+    if (a?.leaning === 'left') out.left++
+    else if (a?.leaning === 'center') out.center++
+    else if (a?.leaning === 'right') out.right++
+  }
+  return out
+}
+
+function recordFit(topic, originalArticles, keptArticles, rejected) {
+  const topicId = topic?.topicId || ''
+  if (topicId && !FIT_TOPIC_STATS.has(topicId)) {
+    FIT_TOPIC_STATS.set(topicId, {
+      topicId,
+      title: topic.title || '',
+      before: originalArticles.length,
+      after: keptArticles.length,
+      beforeLean: leanCounts(originalArticles),
+      afterLean: leanCounts(keptArticles),
+    })
+  }
+  for (const row of rejected || []) {
+    const a = row.article || {}
+    const key = `${topicId}|${a.link || ''}|${a.sourceId || a.sourceName || ''}|${a.title || ''}`
+    if (FIT_REJECTED.has(key)) continue
+    FIT_REJECTED.set(key, {
+      topicId,
+      storyTitle: topic?.title || '',
+      headline: a.title || '',
+      sourceId: a.sourceId || '',
+      sourceName: a.sourceName || '',
+      link: a.link || '',
+      reason: row.reason || row.fit?.reason || '',
+      reasonText: REASON_TEXT[row.reason || row.fit?.reason] || 'Headline did not fit the story title',
+      jaccard: row.fit?.jaccard ?? 0,
+      sharedContent: row.fit?.sharedContent || [],
+      sharedEntities: row.fit?.sharedEntities || [],
+      sharedWeakEntities: row.fit?.sharedWeakEntities || [],
+      sharedNumbers: row.fit?.sharedNumbers || [],
+      numberConflict: Boolean(row.fit?.numberConflict),
+    })
+  }
+}
+export function resetFitReport() {
+  FIT_TOPIC_STATS.clear()
+  FIT_REJECTED.clear()
+}
+
+export function buildFitReport(storyCount) {
+  const before = { stories: 0, articles: 0, left: 0, center: 0, right: 0 }
+  const after = { stories: 0, articles: 0, left: 0, center: 0, right: 0 }
+  for (const s of FIT_TOPIC_STATS.values()) {
+    before.stories++
+    after.stories++
+    before.articles += s.before
+    after.articles += s.after
+    before.left += s.beforeLean.left
+    before.center += s.beforeLean.center
+    before.right += s.beforeLean.right
+    after.left += s.afterLean.left
+    after.center += s.afterLean.center
+    after.right += s.afterLean.right
+  }
+  const rejected = [...FIT_REJECTED.values()].sort(
+    (a, b) => a.topicId.localeCompare(b.topicId) || a.headline.localeCompare(b.headline),
+  )
+  const rejectedByReason = {}
+  for (const r of rejected) {
+    rejectedByReason[r.reason] = (rejectedByReason[r.reason] || 0) + 1
+  }
+  return {
+    generatedAt: new Date().toISOString(),
+    policy: {
+      name: 'headline-fit-v1',
+      description:
+        'A headline joins a story only when it matches the story title by shared named entities, numbers and specific tokens (or by a kept headline from the same story). Weak/common words cannot carry a headline in alone.',
+      thresholds: FIT_THRESHOLDS,
+    },
+    storyCount,
+    storiesChecked: FIT_TOPIC_STATS.size,
+    before,
+    after,
+    rejectedCount: rejected.length,
+    rejectedByReason,
+    rejected,
+  }
+}
+
 const API = process.env.STATIC_SOURCE === 'live' ? 'https://neutralwire.org' : ''
 const DB_URL =
   process.env.FB_DB_URL ||
@@ -45,9 +149,12 @@ function dedupeArticles(articles) {
   }
   return out
 }
-function dedupeTopic(t) {
+export function dedupeTopic(t) {
   if (!t || typeof t !== 'object') return t
-  const articles = dedupeArticles(t.articles)
+  const deduped = dedupeArticles(t.articles)
+  const fitted = filterArticlesByFit(t.title || '', deduped)
+  const articles = fitted.articles
+  recordFit(t, Array.isArray(t.articles) ? t.articles : [], articles, fitted.rejected)
   const count = articles.length
   let left = 0, center = 0, right = 0
   for (const a of articles) {
@@ -342,10 +449,23 @@ async function main() {
     topicCount: archiveIds.length,
     source: API ? 'live' : 'firebase',
   })
-  console.log(`[static-export] wrote ${roomKeys.length} rooms, ${archiveIds.length} stories`)
+
+  // Headline-fit report: story count, outlet split and every rejected
+  // headline with its reason. Written to /data/grouping-report.json.
+  const report = buildFitReport(archiveIds.length)
+  write('grouping-report.json', report)
+  const { before, after } = report
+  console.log(
+    `[static-export] wrote ${roomKeys.length} rooms, ${archiveIds.length} stories; headline fit dropped ${before.articles - after.articles}/${before.articles} headlines`,
+  )
+  console.log(
+    `[static-export] outlet split: left ${before.left}->${after.left}, center ${before.center}->${after.center}, right ${before.right}->${after.right}`,
+  )
 }
 
-main().catch((err) => {
-  console.error('[static-export] failed:', err)
-  process.exit(1)
-})
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error('[static-export] failed:', err)
+    process.exit(1)
+  })
+}
