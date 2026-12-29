@@ -210,6 +210,15 @@ function postprocess() {
   const extensionAssets = verifyExtensionExportAssets(OUT, extensionManifest.version)
   console.log(`[pages-build] verified ${extensionAssets.checked} extension packages`)
 
+  const compareDir = path.join(OUT, 'compare')
+  if (!fs.existsSync(path.join(compareDir, 'index.html'))) {
+    throw new Error('out/compare/index.html is missing from the static export')
+  }
+  const comparePages = fs
+    .readdirSync(compareDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(compareDir, entry.name, 'index.html')))
+  console.log(`[pages-build] verified ${comparePages.length} compare pages`)
+
   const finalFiles = walkFiles(OUT)
   const totalBytes = finalFiles.reduce((sum, f) => sum + f.size, 0)
   const mib = (totalBytes / (1024 * 1024)).toFixed(1)

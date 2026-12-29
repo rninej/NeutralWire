@@ -40,6 +40,8 @@ export function isStaticContentPage(rel) {
     /^story\/[^/]+\/index\.html$/.test(rel) ||
     /^outlet\/[^/]+\/index\.html$/.test(rel) ||
     rel === 'media-bias-chart/index.html' ||
+    rel === 'compare/index.html' ||
+    /^compare\/[^/]+\/index\.html$/.test(rel) ||
     rel === 'embed/docs/index.html' ||
     rel === 'all-stories/index.html' ||
     /^all-stories\/\d+\/index\.html$/.test(rel)
