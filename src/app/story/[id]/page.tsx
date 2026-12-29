@@ -2,26 +2,26 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { cache } from 'react'
 import { notFound } from 'next/navigation'
-import type { TopicArticle, FeedArticle } from '@/lib/news-aggregator'
+import type { FeedArticle } from '@/lib/news-aggregator'
 import { isUsefulSummary, isEditionRoundupText } from '@/lib/story-quality'
-import { plainSummaryText, isTemplateSummary } from '@/lib/summary-sections'
+import { isTemplateSummary } from '@/lib/summary-sections'
 import { dedupeTopic } from '@/lib/topic-dedupe'
 import { readStaticStory, readStaticManifest } from '@/lib/static-data'
 import { getRating } from '@/lib/source-ratings'
-import { NEWS_SOURCES } from '@/lib/news-sources'
-import { buildOutletSlugLookup } from '@/lib/outlet-slugs'
 import { BiasBar } from '@/components/bias-bar'
 import { StorySummaryLive } from '@/components/story-summary-live'
 import { ShareButtons } from '@/components/share-buttons'
 import { StarOnGitHub } from '@/components/star-on-github'
-import { storyCardPath } from '@/lib/share-card'
 import { storyShareUrl } from '@/lib/share'
+import {
+  buildNewsArticleJsonLd,
+  buildStoryMetadata,
+  outletPageSlug,
+} from '@/lib/story-seo'
 import {
   SITE_URL,
   SITE_NAME,
-  SITE_LOGO_URL,
   SITE_TAGLINE,
-  ogImageForTopic,
   heroImageForUrl,
 } from '@/lib/site'
 
@@ -79,22 +79,6 @@ export function generateStaticParams() {
   return ids.slice(0, 2000).map((id) => ({ id }))
 }
 
-const OUTLET_SLUGS = buildOutletSlugLookup(NEWS_SOURCES)
-
-function outletPageSlug(sourceId?: string, sourceName?: string): string | null {
-  const id = (sourceId || '').toLowerCase().trim()
-  if (id) {
-    const byId = OUTLET_SLUGS.byId.get(id)
-    if (byId) return byId
-  }
-  const name = (sourceName || '').toLowerCase().replace(/\s+/g, ' ').trim()
-  if (name) {
-    const byName = OUTLET_SLUGS.byName.get(name)
-    if (byName) return byName
-  }
-  return null
-}
-
 let storyMemo: { id: string; value: ReturnType<typeof readStaticStory> } | null = null
 function getStoryData(id: string): ReturnType<typeof readStaticStory> {
   if (storyMemo && storyMemo.id === id) return storyMemo.value
@@ -115,56 +99,7 @@ export async function generateMetadata({
   const { id } = await params
   const story = getStoryData(id)
   if (!story) return {}
-  const { topic, storedSummary } = story
-
-  const canonical = `/story/${encodeURIComponent(id)}`
-  // Prefer the real neutral summary (markup stripped) for snippets —
-  // QUALITY-GATED (the share-card "U.S." bug): a junk stored summary
-  // (bare section word, GDELT "Shown because…" note) falls through to
-  // the branded description instead of leaking onto the share card.
-  const candidateSummary = plainSummaryText(storedSummary || topic.summary || '')
-  const description =
-    (isUsefulSummary(candidateSummary) ? candidateSummary : '').slice(0, 200) ||
-    `How ${topic.articles?.length || 'multiple'} outlets across the political spectrum cover this story.`
-  // THE NOTIFICATION IMAGE (user request, Sep 2026): the /api/og-image
-  // composite — the story's photo with the NEUTRALWIRE banner + the
-  // L/C/R bias bar — exactly what push notifications attach. It is now
-  // the PRIMARY og:image (and JSON-LD image + page hero + sitemap image)
-  // so Google indexes the branded bias-bar image, not a bare photo.
-  const composite = new URL(ogImageForTopic(id), SITE_URL).toString()
-  // Server-drawn share card with the headline, outlets and NeutralWire name.
-  // It needs no article photo, so every story has a good preview.
-  const card = new URL(storyCardPath(id), SITE_URL).toString()
-
-  // Share card FIRST, then the photo composite, then the raw photo.
-  const images: Array<{ url: string; width: number; height: number }> = [
-    { url: card, width: 1200, height: 630 },
-    { url: composite, width: 1200, height: 630 },
-  ]
-  const hero = heroImageForUrl(topic.imageUrl)
-  if (hero) images.push({ url: hero, width: 1200, height: 675 })
-
-  return {
-    title: `${topic.title} — ${SITE_NAME}`,
-    description,
-    alternates: { canonical },
-    openGraph: {
-      title: topic.title,
-      description,
-      type: 'article',
-      url: canonical,
-      publishedTime: new Date(topic.firstSeen || topic.latestSeen).toISOString(),
-      modifiedTime: new Date(topic.latestSeen || topic.firstSeen).toISOString(),
-      siteName: SITE_NAME,
-      images,
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: topic.title,
-      description,
-      images: images.map((i) => i.url),
-    },
-  }
+  return buildStoryMetadata(id, story.topic, story.storedSummary)
 }
 
 // ---------- helpers ----------
@@ -190,42 +125,6 @@ function utcTime(ts?: number): string {
 
 function iso(ts?: number): string {
   return new Date(ts || Date.now()).toISOString()
-}
-
-function newsArticleJsonLd(
-  id: string,
-  topic: TopicArticle & { archivedAt?: number },
-  storedSummary: string | null,
-): string {
-  const canonical = `${SITE_URL}/story/${encodeURIComponent(id)}`
-  // Share card first (matches og:image), then the photo composite + hero.
-  const image = [storyCardPath(id), ogImageForTopic(id), heroImageForUrl(topic.imageUrl)]
-    .filter((u): u is string => Boolean(u))
-    .map((u) => new URL(u, SITE_URL).toString())
-
-  const ld = {
-    '@context': 'https://schema.org',
-    '@type': 'NewsArticle',
-    headline: topic.title?.slice(0, 110) || 'Untitled story',
-    description:
-      plainSummaryText(storedSummary || topic.summary || '') || undefined,
-    image,
-    datePublished: iso(topic.firstSeen || topic.latestSeen),
-    dateModified: iso(topic.latestSeen || topic.firstSeen),
-    author: [{ '@type': 'Organization', name: SITE_NAME, url: SITE_URL }],
-    publisher: {
-      '@type': 'NewsMediaOrganization',
-      name: SITE_NAME,
-      url: SITE_URL,
-      logo: { '@type': 'ImageObject', url: SITE_LOGO_URL },
-    },
-    mainEntityOfPage: { '@type': 'WebPage', '@id': canonical },
-    // Provenance: every outlet article this comparison is based on.
-    isBasedOn: (topic.articles || []).slice(0, 12).map((a) => a.link),
-    isAccessibleForFree: true,
-  }
-  // Escape "<" so the payload can never close its own <script> tag.
-  return JSON.stringify(ld).replace(/</g, '\\u003c')
 }
 
 const LEAN_META: Record<
@@ -616,7 +515,7 @@ export default async function StoryPage({ params }: StoryProps) {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: newsArticleJsonLd(id, topic, storedSummary),
+            __html: buildNewsArticleJsonLd(id, topic, storedSummary),
           }}
         />
       </main>
