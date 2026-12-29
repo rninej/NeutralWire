@@ -6,8 +6,8 @@
 /** Number of newest story pages pre-rendered at build and listed in the sitemap. */
 export const STORY_PAGE_LIMIT = 1000
 
-/** Home-page story links cover every built story page, so none are orphans. */
-export const HOME_LATEST_STORY_LINKS = STORY_PAGE_LIMIT
+/** Home page keeps the newest 20 story links; the full list is at /all-stories. */
+export const HOME_LATEST_STORY_LINKS = 20
 
 export interface StoryPageIndexItem {
   id: string

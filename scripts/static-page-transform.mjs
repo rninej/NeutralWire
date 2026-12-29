@@ -32,7 +32,7 @@ export function stripNextRuntime(html) {
 
 /**
  * Return true when a static page is fully server-rendered and needs no Next
- * client runtime (story, outlet, media bias chart and embed docs pages).
+ * client runtime (story, outlet, media bias chart, embed docs and all stories).
  */
 export function isStaticContentPage(rel) {
   if (!rel.endsWith('.html')) return false
@@ -40,6 +40,8 @@ export function isStaticContentPage(rel) {
     /^story\/[^/]+\/index\.html$/.test(rel) ||
     /^outlet\/[^/]+\/index\.html$/.test(rel) ||
     rel === 'media-bias-chart/index.html' ||
-    rel === 'embed/docs/index.html'
+    rel === 'embed/docs/index.html' ||
+    rel === 'all-stories/index.html' ||
+    /^all-stories\/\d+\/index\.html$/.test(rel)
   )
 }
