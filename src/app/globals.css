@@ -1702,3 +1702,84 @@ html.nw-bigtext {
 html.nw-hide-blindspots [data-cat='blindspots'] {
   display: none !important;
 }
+
+/* ── Accessibility: visible keyboard focus everywhere ──
+   Tailwind's outline-none utilities hid focus on links/buttons. Keep the
+   desktop look identical for mouse users; keyboard focus gets a clear ring. */
+html:not(.high-contrast):not(.high-contrast-dark) :where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 3px solid var(--foreground) !important;
+  outline-offset: 2px !important;
+}
+
+/* ── Mobile readability + touch targets (390 px phones) ──
+   Desktop styles stay unchanged. On <=640px body copy is at least 16px
+   and every control/link has a 44px touch target. */
+@media (max-width: 640px) {
+  body p,
+  body li {
+    font-size: 16px !important;
+    line-height: 1.55;
+  }
+  main button,
+  main [role='button'],
+  header button,
+  footer button,
+  nav button,
+  main input,
+  header input {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  main a[href],
+  header a[href],
+  footer a[href],
+  nav a[href] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  header a[href],
+  footer a[href],
+  nav a[href],
+  main a[href]:not(p a) {
+    display: inline-flex;
+    align-items: center;
+  }
+  /* Compact card pills use scale-95 on desktop; on phones keep them at
+     1:1 so the Sources/Share buttons stay a full 44 px tall. */
+  main .scale-95 {
+    scale: 1 !important;
+  }
+  body p a[href],
+  body li p a[href] {
+    display: inline-block;
+    min-width: 44px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    margin-top: -12px;
+    margin-bottom: -12px;
+  }
+  a[href='#main-content']:focus {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  /* Portaled and sibling controls (cookie banner, install hint, footer
+     links) sit outside main/header/footer, so cover them globally too. */
+  body a[href],
+  body button,
+  body [role='button'],
+  body input,
+  body select,
+  body textarea {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  body a[href]:not(p a) {
+    display: inline-flex;
+    align-items: center;
+  }
+  a[href='#main-content']:not(:focus) {
+    min-height: 0;
+    min-width: 0;
+  }
+}

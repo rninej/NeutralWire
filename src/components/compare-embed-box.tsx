@@ -26,8 +26,13 @@ export function CompareEmbedBox({ pair }: { pair: Pick<ComparePair, 'key' | 'a' 
           Embed docs
         </a>
       </p>
-      <pre className="overflow-x-auto rounded-md border border-border bg-muted/50 px-3 py-2 text-xs">
-        <code data-compare-embed-snippet={pair.key}>{snippet}</code>
+      <pre className="max-w-full overflow-x-auto rounded-md border border-border bg-muted/50 px-3 py-2 text-xs">
+        <code
+          data-compare-embed-snippet={pair.key}
+          className="block whitespace-pre-wrap break-words sm:whitespace-pre sm:break-normal"
+        >
+          {snippet}
+        </code>
       </pre>
       <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
         Select and copy the code above. The block is 400 px wide and 320 px tall,

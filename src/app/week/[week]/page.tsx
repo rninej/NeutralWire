@@ -116,9 +116,11 @@ export function WeeklyReportView({
   const outletWord = week.outletCount === 1 ? 'outlet' : 'outlets'
 
   return (
-    <div
+    <main
+      id="main-content"
+      tabIndex={-1}
       data-week-page={week.key}
-      className="mx-auto min-h-screen max-w-4xl px-4 py-10 lg:px-6"
+      className="mx-auto min-h-screen max-w-4xl px-4 py-10 outline-none lg:px-6"
     >
       <div className="mb-8 flex flex-wrap items-center gap-3 text-sm">
         <a href="/week" className="inline-flex items-center gap-2 text-muted-foreground hover:underline">
@@ -449,7 +451,7 @@ export function WeeklyReportView({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdFor(week) }}
       />
-    </div>
+    </main>
   )
 }
 

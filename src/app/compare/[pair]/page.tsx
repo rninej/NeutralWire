@@ -95,9 +95,11 @@ export function ComparePairView({ page }: { page: ComparePageData }) {
       : `Showing all ${shown} shared ${storyLabel}.`
 
   return (
-    <div
+    <main
+      id="main-content"
+      tabIndex={-1}
       data-compare-pair={page.key}
-      className="mx-auto min-h-screen max-w-4xl px-4 py-10 lg:px-6"
+      className="mx-auto min-h-screen max-w-4xl px-4 py-10 outline-none lg:px-6"
     >
       <Link
         href="/compare"
@@ -257,7 +259,7 @@ export function ComparePairView({ page }: { page: ComparePageData }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdFor(page) }}
       />
-    </div>
+    </main>
   )
 }
 

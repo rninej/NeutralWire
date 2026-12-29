@@ -21,6 +21,7 @@ import { X, Search, Loader2, Plus, Check, Sparkles, AlertCircle } from 'lucide-r
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { useFocusTrap } from '@/lib/use-focus-trap'
 import { PremiumDiamond } from '@/components/premium-ui'
 import {
   getCustomTopics,
@@ -44,6 +45,18 @@ interface BrowseResponse {
 }
 
 export function SubtopicPicker({ onClose }: { onClose: () => void }) {
+  const dialogRef = React.useRef<HTMLDivElement | null>(null)
+  useFocusTrap(dialogRef)
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopImmediatePropagation()
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
   const [query, setQuery] = React.useState('')
   const [hits, setHits] = React.useState<CatalogTopic[] | null>(null)
   const [browse, setBrowse] = React.useState<BrowseResponse | null>(null)
@@ -164,6 +177,7 @@ export function SubtopicPicker({ onClose }: { onClose: () => void }) {
       aria-label="Add subtopics"
     >
       <motion.div
+        ref={dialogRef}
         initial={{ y: 40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 40, opacity: 0 }}

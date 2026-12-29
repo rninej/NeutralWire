@@ -33,6 +33,7 @@ import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { useFocusTrap } from '@/lib/use-focus-trap'
 import type { TopicArticle } from '@/lib/news-aggregator'
 import { getDeviceId } from '@/lib/referral'
 import { bumpEngagementForTopic } from '@/lib/user-interests'
@@ -56,6 +57,8 @@ interface CardContextBarProps {
 type VoteState = 'liked' | 'disliked' | null
 
 export function CardContextBar({ topic, onOpen, onClose }: CardContextBarProps) {
+  const dialogRef = React.useRef<HTMLDivElement | null>(null)
+  useFocusTrap(dialogRef)
   const [vote, setVote] = React.useState<VoteState>(null)
   const [shared, setShared] = React.useState(false)
   // 'actions' → main app bar; 'report' → bug reason picker.
@@ -182,6 +185,7 @@ export function CardContextBar({ topic, onOpen, onClose }: CardContextBarProps) 
       transition={{ duration: 0.18, ease: 'easeOut' }}
     >
       <motion.div
+        ref={dialogRef}
         className="w-full max-w-2xl overflow-hidden rounded-t-2xl border-t border-border/60 bg-background/95 shadow-2xl backdrop-blur-2xl sm:rounded-2xl sm:border"
         onClick={(e) => e.stopPropagation()}
         initial={{ y: 90, opacity: 0 }}

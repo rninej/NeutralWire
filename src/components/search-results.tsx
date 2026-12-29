@@ -322,7 +322,9 @@ function SearchTopicCard({
           <div className="relative w-full overflow-hidden bg-muted aspect-[16/10]">
             <img
               src={`/api/img?url=${encodeURIComponent(imageUrl!)}`}
-              alt=""
+              alt={topic.title}
+              width={1200}
+              height={750}
               className="h-full w-full object-cover"
               onError={() => setImgError(true)}
             />

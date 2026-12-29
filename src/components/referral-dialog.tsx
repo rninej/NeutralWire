@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
+import { useFocusTrap } from '@/lib/use-focus-trap'
 import { getDeviceId, buildReferralUrl } from '@/lib/referral'
 
 /**
@@ -44,6 +45,8 @@ interface ReferralStats {
 }
 
 export function ReferralDialog({ onClose }: ReferralDialogProps) {
+  const dialogRef = React.useRef<HTMLDivElement | null>(null)
+  useFocusTrap(dialogRef)
   const [referralCode, setReferralCode] = React.useState<string | null>(null)
   const [referralUrl, setReferralUrl] = React.useState<string>('')
   const [stats, setStats] = React.useState<ReferralStats | null>(null)
@@ -156,6 +159,7 @@ export function ReferralDialog({ onClose }: ReferralDialogProps) {
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         className="h-full overflow-y-auto bg-background lg:h-auto lg:max-h-[calc(100vh-3rem)] lg:w-full lg:max-w-2xl lg:rounded-2xl lg:border lg:shadow-2xl"
         role="dialog"
         aria-modal="true"

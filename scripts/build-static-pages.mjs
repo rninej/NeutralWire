@@ -20,6 +20,7 @@ import { stripNextRuntime, isStaticContentPage } from './static-page-transform.m
 import { collectSnapshotStoryIds, verifyHomeExportAssets, verifyStoryExportAssets } from './home-assets.mjs'
 import { verifyExtensionExportAssets } from './extension-assets.mjs'
 import { validateRssXml, validateOpmlCatalog } from '../src/lib/feeds-core.mjs'
+import { auditPageHtml } from '../src/lib/a11y-audit.mjs'
 
 const ROOT = process.cwd()
 const BUILD_STARTED_AT = Date.now()
@@ -704,6 +705,29 @@ function postprocess() {
   }
   console.log(
     `[pages-build] verified ${splitTags} split elements on ${splitPages} pages all add to 100`,
+  )
+
+  // Accessibility checks on the five busiest page types: exactly one h1,
+  // alt + width/height on every image, and labelled read-more links.
+  const allHtml = walkFiles(OUT).filter((f) => f.rel.endsWith('.html')).map((f) => f.rel)
+  const pick = (candidates, prefixes) =>
+    candidates.find((rel) => prefixes.some((prefix) => rel.startsWith(prefix)))
+  const pageSamples = [
+    ['home', allHtml.find((rel) => rel === 'index.html')],
+    ['story', pick(allHtml, ['story/'])],
+    ['outlet', pick(allHtml, ['outlet/'])],
+    ['compare', pick(allHtml, ['compare/'])],
+    ['week', pick(allHtml, ['week/'])],
+  ]
+  for (const [label, rel] of pageSamples) {
+    if (!rel) throw new Error(`a11y audit: no ${label} page found in out/`)
+    const audit = auditPageHtml(fs.readFileSync(path.join(OUT, rel), 'utf8'))
+    if (!audit.ok) {
+      throw new Error(`a11y audit failed for ${label} (${rel}): ${audit.issues.join('; ')}`)
+    }
+  }
+  console.log(
+    `[pages-build] a11y audit passed for ${pageSamples.map(([label, rel]) => `${label}=${rel}`).join(', ')}`,
   )
 
   const finalFiles = walkFiles(OUT)

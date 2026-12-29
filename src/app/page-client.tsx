@@ -2568,6 +2568,11 @@ export default function Home({
         e.preventDefault()
         if (!showSearch) openSearch()
       }
+      if (e.key === 'Escape' && showSearch) {
+        setShowSearch(false)
+        setSearch('')
+        setDebouncedSearch('')
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -2630,6 +2635,8 @@ export default function Home({
             <motion.img
               src="/icon-192.png"
               alt="NeutralWire"
+              width={192}
+              height={192}
               className="h-7 w-7 rounded"
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -2859,6 +2866,7 @@ export default function Home({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
       >
+        <h1 className="sr-only">NeutralWire — how outlets cover the same story</h1>
         {/* Country tab one-line explanation */}
         {(category === 'mycountry' || category === 'relevant') && (
           <p className="mb-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
