@@ -133,12 +133,37 @@ if (fs.existsSync(outletDir)) {
   }
 }
 
+// Static RSS feeds and the /feeds/ index. Add the index and every exported
+// XML feed so feed readers and crawlers see new or refreshed feeds.
+const feedsIndex = path.join(ROOT, 'out', 'feeds', 'index.html')
+if (fs.existsSync(feedsIndex)) {
+  urls.add(`${ORIGIN}/feeds`)
+}
+function addFeedXmlFiles(dir, prefix) {
+  if (!fs.existsSync(dir)) return
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isFile() && entry.name.endsWith('.xml')) {
+      urls.add(`${ORIGIN}${prefix}/${encodeURIComponent(entry.name)}`)
+    } else if (entry.isDirectory()) {
+      if (entry.name.endsWith('.xml') && fs.existsSync(path.join(full, 'index.html'))) {
+        urls.add(`${ORIGIN}${prefix}/${encodeURIComponent(entry.name)}`)
+      } else {
+        addFeedXmlFiles(full, `${prefix}/${encodeURIComponent(entry.name)}`)
+      }
+    }
+  }
+}
+addFeedXmlFiles(path.join(ROOT, 'out', 'feed', 'outlet'), '/feed/outlet')
+addFeedXmlFiles(path.join(ROOT, 'out', 'feed', 'compare'), '/feed/compare')
+addFeedXmlFiles(path.join(ROOT, 'out', 'feed', 'date'), '/feed/date')
+
 const list = [...urls].slice(0, maxUrls)
 if (list.length === 0) {
-  console.log('[indexnow] no changed story, compare or report URLs')
+  console.log('[indexnow] no changed story, compare, report or feed URLs')
   process.exit(0)
 }
-console.log(`[indexnow] pinging ${list.length} changed story/compare/report URL(s)`)
+console.log(`[indexnow] pinging ${list.length} changed story/compare/report/feed URL(s)`)
 const result = spawnSync('node', ['scripts/indexnow-ping.mjs', '--urls', list.join(',')], {
   cwd: ROOT,
   stdio: 'inherit',

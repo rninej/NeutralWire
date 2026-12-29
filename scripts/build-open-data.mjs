@@ -16,6 +16,7 @@ import {
 import { buildDailyReports } from '../src/lib/reports-core.mjs'
 import { buildDateArchive } from '../src/lib/date-archive-core.mjs'
 import { buildOutletStoriesIndex } from '../src/lib/outlet-stories-core.mjs'
+import { buildFeedCatalog } from '../src/lib/feeds-core.mjs'
 
 const ROOT = process.cwd()
 const DATA_DIR = path.join(ROOT, 'public', 'data')
@@ -169,6 +170,23 @@ function main() {
   )
   console.log(
     `[open-data] wrote outlet story index for ${Object.keys(outletStories.outlets).length} outlets`,
+  )
+
+  // Static RSS feeds: newest 30 outlet stories, newest 30 shared pair stories
+  // and every story for each dated archive day. The route handlers only read
+  // this one prebuilt catalog, keeping the static build fast.
+  const feeds = buildFeedCatalog(openData, {
+    outletStories,
+    dateArchive,
+    compareIds: storyIds.slice(0, COMPARE_SNAPSHOT_STORY_LIMIT),
+    updatedAt: new Date().toISOString(),
+  })
+  const feedsFile = path.join(DATA_DIR, 'feeds.json')
+  fs.writeFileSync(feedsFile, JSON.stringify(feeds))
+  console.log(
+    `[open-data] wrote ${feeds.outlets.length} outlet feeds, ${feeds.pairs.length} compare pair feeds and ${feeds.dates.length} date feeds to public/data/feeds.json (${(
+      fs.statSync(feedsFile).size / 1024
+    ).toFixed(0)} KB)`,
   )
 }
 

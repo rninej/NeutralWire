@@ -19,6 +19,7 @@ import { spawnSync } from 'node:child_process'
 import { stripNextRuntime, isStaticContentPage } from './static-page-transform.mjs'
 import { collectSnapshotStoryIds, verifyHomeExportAssets, verifyStoryExportAssets } from './home-assets.mjs'
 import { verifyExtensionExportAssets } from './extension-assets.mjs'
+import { validateRssXml } from '../src/lib/feeds-core.mjs'
 
 const ROOT = process.cwd()
 const BUILD_STARTED_AT = Date.now()
@@ -341,6 +342,116 @@ function postprocess() {
     throw new Error('sitemap.xml is missing /date')
   }
   console.log(`[pages-build] verified ${dateDays.length} dated archive pages`)
+
+  // Static RSS feeds and the /feeds/ index. Fail the build if any feed is
+  // missing, invalid XML, empty, or if the feed counts drift from the outlet,
+  // compare pair and dated archive counts. The sitemap carries only /feeds/.
+  const feedsFile = path.join(ROOT, 'public', 'data', 'feeds.json')
+  if (!fs.existsSync(feedsFile)) {
+    throw new Error('public/data/feeds.json is missing')
+  }
+  const catalog = JSON.parse(fs.readFileSync(feedsFile, 'utf8'))
+  const outletPages = fs
+    .readdirSync(path.join(OUT, 'outlet'), { withFileTypes: true })
+    .filter(
+      (entry) =>
+        entry.isDirectory() &&
+        fs.existsSync(path.join(OUT, 'outlet', entry.name, 'index.html')),
+    )
+  const catalogOutlets = Array.isArray(catalog.outlets) ? catalog.outlets : []
+  const catalogPairs = Array.isArray(catalog.pairs) ? catalog.pairs : []
+  const catalogDates = Array.isArray(catalog.dates) ? catalog.dates : []
+  if (catalogOutlets.length !== outletPages.length) {
+    throw new Error(
+      `feeds.json has ${catalogOutlets.length} outlet feeds, expected ${outletPages.length}`,
+    )
+  }
+  if (catalogPairs.length !== comparePages.length) {
+    throw new Error(
+      `feeds.json has ${catalogPairs.length} compare pair feeds, expected ${comparePages.length}`,
+    )
+  }
+  if (catalogDates.length !== dateDays.length) {
+    throw new Error(
+      `feeds.json has ${catalogDates.length} date feeds, expected ${dateDays.length}`,
+    )
+  }
+
+  const verifyFeedKind = (kind, entries, dir, limitItems) => {
+    if (!fs.existsSync(dir)) {
+      throw new Error(`out/feed/${kind} is missing from the static export`)
+    }
+    const files = fs
+      .readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.xml'))
+    if (files.length !== entries.length) {
+      throw new Error(
+        `expected ${entries.length} ${kind} feed files, found ${files.length}`,
+      )
+    }
+    const expectedNames = new Set(entries.map((entry) => entry.feedPath.split('/').pop()))
+    for (const entry of entries) {
+      const name = entry.feedPath.split('/').pop()
+      if (!expectedNames.has(name)) continue
+      const file = path.join(dir, name)
+      if (!fs.existsSync(file)) {
+        throw new Error(`missing ${kind} feed file for ${entry.feedPath}`)
+      }
+      const xml = fs.readFileSync(file, 'utf8')
+      const checked = validateRssXml(xml)
+      if (!checked.ok) {
+        throw new Error(`invalid ${kind} feed ${entry.feedPath}: ${checked.error}`)
+      }
+      if (checked.itemCount === 0) {
+        throw new Error(`empty ${kind} feed ${entry.feedPath}`)
+      }
+      if (!Array.isArray(entry.items) || entry.items.length !== checked.itemCount) {
+        throw new Error(
+          `${kind} feed ${entry.feedPath} has ${checked.itemCount} XML items but feeds.json says ${
+            Array.isArray(entry.items) ? entry.items.length : 0
+          }`,
+        )
+      }
+      if (entry.count !== checked.itemCount) {
+        throw new Error(
+          `${kind} feed ${entry.feedPath} has ${checked.itemCount} items but its catalog count is ${entry.count}`,
+        )
+      }
+      if (limitItems && checked.itemCount > limitItems) {
+        throw new Error(
+          `${kind} feed ${entry.feedPath} has ${checked.itemCount} items, over the ${limitItems} limit`,
+        )
+      }
+    }
+  }
+  verifyFeedKind('outlet', catalogOutlets, path.join(OUT, 'feed', 'outlet'), 30)
+  verifyFeedKind('compare', catalogPairs, path.join(OUT, 'feed', 'compare'), 30)
+  verifyFeedKind('date', catalogDates, path.join(OUT, 'feed', 'date'), 0)
+
+  const feedsIndexPath = path.join(OUT, 'feeds', 'index.html')
+  if (!fs.existsSync(feedsIndexPath)) {
+    throw new Error('out/feeds/index.html is missing from the static export')
+  }
+  const feedsIndexSize = fs.statSync(feedsIndexPath).size
+  if (feedsIndexSize >= 400 * 1024) {
+    throw new Error(`out/feeds/index.html is ${feedsIndexSize} bytes, over the 400 KB limit`)
+  }
+  const feedsHtml = fs.readFileSync(feedsIndexPath, 'utf8')
+  for (const entry of [...catalogOutlets, ...catalogPairs, ...catalogDates]) {
+    if (!feedsHtml.includes(entry.feedPath)) {
+      throw new Error(`out/feeds/index.html is missing ${entry.feedPath}`)
+    }
+  }
+  if (!sitemapLocs.includes('https://neutralwire.org/feeds')) {
+    throw new Error('sitemap.xml is missing /feeds')
+  }
+  const sitemapFeedXml = sitemapLocs.filter((loc) => /\/feed\/(?:outlet|compare|date)\/[^/]+\.xml$/.test(loc))
+  if (sitemapFeedXml.length > 0) {
+    throw new Error(`sitemap.xml must not list RSS feed files (found ${sitemapFeedXml[0]})`)
+  }
+  console.log(
+    `[pages-build] verified ${catalogOutlets.length} outlet feeds, ${catalogPairs.length} compare feeds and ${catalogDates.length} date feeds (${feedsIndexSize} byte /feeds/ index)`,
+  )
 
   const finalFiles = walkFiles(OUT)
   const totalBytes = finalFiles.reduce((sum, f) => sum + f.size, 0)
