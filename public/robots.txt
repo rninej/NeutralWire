@@ -1,24 +1,31 @@
 # Search engines (ALLOWED — they help with SEO)
 User-agent: Googlebot
 Allow: /
+Disallow: /extension/
 
 User-agent: Bingbot
 Allow: /
+Disallow: /extension/
 
 User-agent: Twitterbot
 Allow: /
+Disallow: /extension/
 
 User-agent: facebookexternalhit
 Allow: /
+Disallow: /extension/
 
 User-agent: LinkedInBot
 Allow: /
+Disallow: /extension/
 
 User-agent: WhatsApp
 Allow: /
+Disallow: /extension/
 
 User-agent: TelegramBot
 Allow: /
+Disallow: /extension/
 
 # AI crawlers / scrapers (BLOCKED — they waste CPU without contributing
 # to real user traffic. Each request costs ~1-2ms middleware + full
@@ -92,9 +99,11 @@ Disallow: /
 User-agent: researchscan
 Disallow: /
 
-# Default: allow everything else
+# Default: allow everything else, but keep the extension page and downloads
+# out of search indexes. The /extension page also has a noindex meta tag.
 User-agent: *
 Allow: /
+Disallow: /extension/
 
 # Sitemaps — all built statically at build time (zero runtime reads):
 #   /sitemap.xml         static pages, categories, outlets and newest stories
