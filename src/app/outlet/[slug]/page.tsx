@@ -85,7 +85,10 @@ export async function generateMetadata({ params }: OutletProps): Promise<Metadat
   return {
     title,
     description,
-    alternates: { canonical: `/outlet/${slug}` },
+    alternates: {
+      canonical: `/outlet/${slug}`,
+      types: { 'application/rss+xml': `/feed/outlet/${slug}.xml` },
+    },
     openGraph: {
       title: `Is ${data.name} left, centre or right?`,
       description,

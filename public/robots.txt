@@ -2,30 +2,44 @@
 User-agent: Googlebot
 Allow: /
 Disallow: /extension/
+Allow: /feed/
+Allow: /feeds/
 
 User-agent: Bingbot
 Allow: /
 Disallow: /extension/
+Allow: /feed/
+Allow: /feeds/
 
 User-agent: Twitterbot
 Allow: /
 Disallow: /extension/
+Allow: /feed/
+Allow: /feeds/
 
 User-agent: facebookexternalhit
 Allow: /
 Disallow: /extension/
+Allow: /feed/
+Allow: /feeds/
 
 User-agent: LinkedInBot
 Allow: /
 Disallow: /extension/
+Allow: /feed/
+Allow: /feeds/
 
 User-agent: WhatsApp
 Allow: /
 Disallow: /extension/
+Allow: /feed/
+Allow: /feeds/
 
 User-agent: TelegramBot
 Allow: /
 Disallow: /extension/
+Allow: /feed/
+Allow: /feeds/
 
 # AI crawlers / scrapers (BLOCKED — they waste CPU without contributing
 # to real user traffic. Each request costs ~1-2ms middleware + full
@@ -104,7 +118,10 @@ Disallow: /
 User-agent: *
 Allow: /
 Disallow: /extension/
+Allow: /feed/
+Allow: /feeds/
 
+# RSS feeds under /feed/ and the /feeds/ index are allowed for readers and crawlers.
 # Sitemaps — all built statically at build time (zero runtime reads):
 #   /sitemap.xml         static pages, categories, outlets and newest stories
 #   /news-sitemap.xml    stories from the last 48h (max 1,000) with news metadata

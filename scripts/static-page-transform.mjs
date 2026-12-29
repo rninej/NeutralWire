@@ -48,6 +48,7 @@ export function isStaticContentPage(rel) {
     rel === 'date/index.html' ||
     /^date\/\d{4}-\d{2}-\d{2}\/index\.html$/.test(rel) ||
     rel === 'embed/docs/index.html' ||
+    rel === 'feeds/index.html' ||
     rel === 'all-stories/index.html' ||
     /^all-stories\/\d+\/index\.html$/.test(rel)
   )

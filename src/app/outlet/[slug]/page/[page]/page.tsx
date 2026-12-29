@@ -52,7 +52,10 @@ export async function generateMetadata({ params }: OutletPageProps): Promise<Met
   return {
     title,
     description,
-    alternates: { canonical },
+    alternates: {
+      canonical,
+      types: { 'application/rss+xml': `/feed/outlet/${slug}.xml` },
+    },
     openGraph: {
       title: `${data.name} stories — page ${pageNumber}`,
       description,

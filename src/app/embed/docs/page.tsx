@@ -189,6 +189,29 @@ export function EmbedDocsView({
         </pre>
       </section>
 
+      <section
+        data-docs-section="feeds"
+        aria-labelledby="rss-feeds"
+        className="mt-4 rounded-xl border border-border bg-card/40 p-4"
+      >
+        <H2 icon={<ExternalLink className={SECTION_ICON} />}>
+          <span id="rss-feeds">RSS feeds for readers and publishers</span>
+        </H2>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          NeutralWire publishes static RSS 2.0 feeds for every outlet, every
+          compare pair and every dated archive day. Browse the full list,
+          check each feed count and copy a feed URL from{' '}
+          <Link href="/feeds" className="underline">
+            /feeds/
+          </Link>
+          . The main wire feed stays at{' '}
+          <Link href="/feed.xml" className="underline">
+            /feed.xml
+          </Link>
+          .
+        </p>
+      </section>
+
       <H2 icon={<Code2 className={SECTION_ICON} />}>
         Build your snippet
       </H2>
