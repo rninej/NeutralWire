@@ -93,6 +93,12 @@ export function buildSitemapEntries(
     changeFrequency: 'weekly',
     priority: 0.8,
   })
+  entries.push({
+    url: `${base}/embed/docs`,
+    lastModified: now,
+    changeFrequency: 'weekly',
+    priority: 0.7,
+  })
 
   const seenOutlets = new Set<string>()
   for (const outlet of opts.outlets ?? []) {

@@ -74,6 +74,9 @@ export default async function HomePage() {
             <Link href="/outlets" className="hover:underline">
               Outlets
             </Link>
+            <Link href="/embed/docs" className="hover:underline">
+              Embed widget
+            </Link>
             <Link
               href="/free-ground-news-alternative"
               className="hover:underline"
