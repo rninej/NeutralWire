@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { readStaticFlags } from '@/lib/static-data'
+import { LatestStoryLinks } from '@/components/latest-story-links'
 import { VideoWatchProvider, VideoPreviewProvider } from '@/lib/video-watch'
 import PageClient from '../page-client'
 
@@ -84,6 +85,7 @@ export default async function HomeShell() {
           notifRaiseFix={flags.notifRaiseFix}
           smartPersonalization={flags.smartPersonalization}
         />
+        <LatestStoryLinks />
       </VideoPreviewProvider>
     </VideoWatchProvider>
   )
