@@ -27,7 +27,7 @@ export default function StatsPage() {
       <div className="mx-auto max-w-2xl px-4 pb-20 pt-6">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+          className="nw-tap items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to NeutralWire

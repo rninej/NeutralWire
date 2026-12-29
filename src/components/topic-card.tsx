@@ -211,7 +211,7 @@ function TopicCard({ topic, variant = 'default', onOpenDetail, onDismiss, index 
   const sourcesSharePill = (compact = false) => (
     <div
       className={cn(
-        'ml-auto flex shrink-0 items-center overflow-hidden rounded-full border border-border bg-muted/50',
+        'nw-sources-pill ml-auto flex shrink-0 items-center overflow-visible rounded-full border border-border bg-muted/50',
         compact ? 'scale-95' : '',
       )}
       onClick={(e) => e.stopPropagation()}
@@ -220,7 +220,7 @@ function TopicCard({ topic, variant = 'default', onOpenDetail, onDismiss, index 
       <button
         type="button"
         onClick={() => setShowSources(true)}
-        className="flex items-center gap-1 px-2 py-1 transition-colors hover:bg-muted active:scale-95"
+        className="flex items-center gap-1 rounded-l-full px-2 py-1 transition-colors hover:bg-muted active:scale-95"
         aria-label="View sources"
         title="View all sources for this story"
       >
@@ -233,7 +233,7 @@ function TopicCard({ topic, variant = 'default', onOpenDetail, onDismiss, index 
       <button
         type="button"
         onClick={handleShare}
-        className="flex items-center px-2 py-1 transition-colors hover:bg-muted active:scale-95"
+        className="flex items-center rounded-r-full px-2 py-1 transition-colors hover:bg-muted active:scale-95"
         aria-label="Share this story"
         title="Share this story"
       >
