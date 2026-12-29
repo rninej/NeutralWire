@@ -56,6 +56,7 @@ import { detectCountryClient, detectCountryClientFresh, DEFAULT_COUNTRY } from '
 import { getDeviceId } from '@/lib/referral'
 import { scoreStoryDelta, type InterestProfile } from '@/lib/interest-score'
 import { dedupeTopic } from '@/lib/topic-dedupe'
+import { emptyCategoryLine } from '@/lib/category-empty'
 
 // Zero-function static data files (built by scripts/export-static-data.mjs).
 function staticRoomUrl(category: string, countryCode?: string | null): string {
@@ -3121,9 +3122,25 @@ export default function Home({
                         <Search className="h-4 w-4" /> Search all archived stories
                       </Button>
                     </>
-                  ) : (
-                    'No topics found. Try a different category or lower the minimum coverage filter.'
-                  )}
+                  ) : topics.length > 0 ? (
+                    'No stories match the current coverage filter. Try lowering the minimum coverage.'
+                  ) : (() => {
+                    const empty = emptyCategoryLine(category)
+                    if (!empty) {
+                      return 'No topics found. Try a different category or lower the minimum coverage filter.'
+                    }
+                    return (
+                      <>
+                        <div>{empty.message}</div>
+                        <Link
+                          href={empty.href}
+                          className="mt-2 inline-block text-sm font-medium text-foreground underline underline-offset-4"
+                        >
+                          {empty.linkLabel}
+                        </Link>
+                      </>
+                    )
+                  })()}
                 </div>
               </Card>
               )}

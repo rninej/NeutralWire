@@ -11,6 +11,11 @@ import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { filterArticlesByFit, FIT_THRESHOLDS } from '../src/lib/story-fit.mjs'
 import { HOME_COUNTRY_CODES, ensureHomeRooms } from './home-assets.mjs'
+import {
+  CATEGORY_ROOM_SLUGS,
+  BLINDSPOT_ROOM_SLUG,
+  ensureCategoryRoomsFromSnapshot,
+} from '../src/lib/category-rooms-core.mjs'
 
 const ROOT = process.cwd()
 const OUT = path.join(ROOT, 'public', 'data')
@@ -334,6 +339,56 @@ async function liveJson(pathname) {
 }
 const COUNTRIES = HOME_COUNTRY_CODES
 
+function readSnapshotTopicsFromDisk() {
+  const storiesDir = path.join(OUT, 'stories')
+  if (!fs.existsSync(storiesDir)) return []
+  const stories = []
+  for (const name of fs.readdirSync(storiesDir)) {
+    if (!name.endsWith('.json')) continue
+    try {
+      const raw = JSON.parse(fs.readFileSync(path.join(storiesDir, name), 'utf8'))
+      if (raw && typeof raw === 'object') stories.push(raw)
+    } catch {
+      // Ignore one malformed file; the build verifier reports it.
+    }
+  }
+  return stories
+}
+
+function repairExistingCategoryRooms() {
+  const stories = readSnapshotTopicsFromDisk()
+  if (stories.length === 0) return
+  const rooms = {}
+  const newsDir = path.join(OUT, 'news')
+  if (fs.existsSync(newsDir)) {
+    for (const name of fs.readdirSync(newsDir)) {
+      if (!name.endsWith('.json')) continue
+      try {
+        const room = JSON.parse(fs.readFileSync(path.join(newsDir, name), 'utf8'))
+        if (room && typeof room === 'object') rooms[name.slice(0, -5)] = room
+      } catch {
+        // Ignore; the room will be rebuilt if it is a category room.
+      }
+    }
+  }
+  const { rooms: repairedRooms, repaired } = ensureCategoryRoomsFromSnapshot(rooms, stories)
+  const keys = [...new Set([...CATEGORY_ROOM_SLUGS, BLINDSPOT_ROOM_SLUG])]
+  let written = 0
+  for (const key of keys) {
+    const beforeText = rooms[key] ? JSON.stringify(rooms[key]) : ''
+    const afterText = JSON.stringify(repairedRooms[key])
+    if (beforeText !== afterText) {
+      write(`news/${key}.json`, repairedRooms[key])
+      written++
+    }
+  }
+  if (repaired.length > 0 || written > 0) {
+    console.log(
+      `[static-export] repaired category rooms from snapshot: ${repaired.join(', ') || 'none'}; wrote ${written} room file(s)`,
+    )
+  }
+}
+
 async function buildFromLive() {
   const rooms = {}
   const categories = ['top', 'world', 'politics', 'business', 'technology', 'science', 'health', 'sports']
@@ -451,6 +506,7 @@ async function main() {
       if (fs.existsSync(path.join(OUT, 'manifest.json')) && !process.env.CI) {
         console.log('[static-export] no credentials locally — keeping existing public/data')
         backfillExistingStoryFiles()
+        repairExistingCategoryRooms()
         return
       }
       console.log('[static-export] no Firebase credentials — seeding from live endpoints')
@@ -472,7 +528,12 @@ async function main() {
   }
   const sourceRoomKeys = new Set(Object.keys(data.rooms || {}))
   const rooms = applyKept(ensureHomeRooms(data.rooms), data.kept)
-  const roomKeys = Object.keys(rooms)
+  const prepared = ensureCategoryRoomsFromSnapshot(rooms, data.stories || {})
+  const finalRooms = prepared.rooms
+  if (prepared.repaired.length > 0) {
+    console.log(`[static-export] filled category rooms from snapshot: ${prepared.repaired.join(', ')}`)
+  }
+  const roomKeys = Object.keys(finalRooms)
   const addedFallbackRooms = roomKeys.filter((key) => !sourceRoomKeys.has(key))
   if (addedFallbackRooms.length > 0) {
     console.log(`[static-export] added ${addedFallbackRooms.length} fallback room files: ${addedFallbackRooms.join(', ')}`)
@@ -480,7 +541,7 @@ async function main() {
   // Every story in the current rooms must have its own on-demand file, even
   // when the archive feed did not include it. Keep one file per snapshot topic.
   if (!data.stories || typeof data.stories !== 'object') data.stories = {}
-  for (const room of Object.values(rooms)) {
+  for (const room of Object.values(finalRooms)) {
     for (const t of room.topics || []) {
       const id = t?.topicId
       if (typeof id !== 'string' || !STORY_ID_RE.test(id)) continue
@@ -489,7 +550,7 @@ async function main() {
       }
     }
   }
-  for (const [key, room] of Object.entries(rooms)) write(`news/${key}.json`, room)
+  for (const [key, room] of Object.entries(finalRooms)) write(`news/${key}.json`, room)
   for (const [id, story] of Object.entries(data.stories)) write(`stories/${id}.json`, story)
 
   const f = data.flags || {}
@@ -515,7 +576,7 @@ async function main() {
   const seenTitles = new Set()
   const merged = []
   for (const k of topPaths) {
-    for (const t of rooms[k]?.topics || []) {
+    for (const t of finalRooms[k]?.topics || []) {
       if (!t || seenIds.has(t.topicId)) continue
       const nt = (t.title || '').toLowerCase().replace(/[^\w\s]/g, '').replace(/\s+/g, ' ').trim()
       if (nt && seenTitles.has(nt)) continue
