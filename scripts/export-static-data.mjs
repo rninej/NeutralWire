@@ -10,6 +10,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { filterArticlesByFit, FIT_THRESHOLDS } from '../src/lib/story-fit.mjs'
+import { HOME_COUNTRY_CODES, ensureHomeRooms } from './home-assets.mjs'
 
 const ROOT = process.cwd()
 const OUT = path.join(ROOT, 'public', 'data')
@@ -260,10 +261,7 @@ async function liveJson(pathname) {
   if (!res.ok) return null
   return res.json().catch(() => null)
 }
-const COUNTRIES = [
-  'GB', 'US', 'IN', 'AU', 'CA', 'DE', 'FR', 'ES', 'IT', 'NL', 'IE', 'NZ', 'SG', 'AE', 'SA',
-  'TR', 'PL', 'UA', 'BR', 'MX', 'AR', 'CO', 'CL', 'NG', 'ZA', 'KE', 'GH', 'EG', 'PK', 'BD', 'PH', 'ID', 'JP', 'KR', 'CN', 'RU',
-]
+const COUNTRIES = HOME_COUNTRY_CODES
 
 async function buildFromLive() {
   const rooms = {}
@@ -400,8 +398,13 @@ async function main() {
       }
     }
   }
-  const rooms = applyKept(data.rooms, data.kept)
+  const sourceRoomKeys = new Set(Object.keys(data.rooms || {}))
+  const rooms = applyKept(ensureHomeRooms(data.rooms), data.kept)
   const roomKeys = Object.keys(rooms)
+  const addedFallbackRooms = roomKeys.filter((key) => !sourceRoomKeys.has(key))
+  if (addedFallbackRooms.length > 0) {
+    console.log(`[static-export] added ${addedFallbackRooms.length} fallback room files: ${addedFallbackRooms.join(', ')}`)
+  }
   for (const [key, room] of Object.entries(rooms)) write(`news/${key}.json`, room)
   for (const [id, story] of Object.entries(data.stories)) write(`stories/${id}.json`, story)
 

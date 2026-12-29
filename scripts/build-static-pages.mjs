@@ -17,6 +17,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { stripNextRuntime, isStaticContentPage } from './static-page-transform.mjs'
+import { verifyHomeExportAssets } from './home-assets.mjs'
 
 const ROOT = process.cwd()
 const SRC_APP = path.join(ROOT, 'src', 'app')
@@ -109,7 +110,9 @@ function postprocess() {
           topics: (Array.isArray(room.topics) ? room.topics : []).map((topic) => {
             if (!topic || typeof topic !== 'object') return topic
             const { articles: _articles, ...rest } = topic
-            return rest
+            // Keep articles as an empty array so every client render path can
+            // iterate it safely. Full articles stay in /data/stories/<id>.json.
+            return { ...rest, articles: [] }
           }),
         }
         fs.writeFileSync(file, JSON.stringify(slim))
@@ -168,6 +171,9 @@ function postprocess() {
       throw new Error(`out/${icon} is missing from the static export`)
     }
   }
+
+  const homeAssets = verifyHomeExportAssets(OUT)
+  console.log(`[pages-build] verified ${homeAssets.checked} home JSON assets`)
 
   const finalFiles = walkFiles(OUT)
   const totalBytes = finalFiles.reduce((sum, f) => sum + f.size, 0)
