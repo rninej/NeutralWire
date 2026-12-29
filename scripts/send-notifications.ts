@@ -22,21 +22,17 @@
  */
 
 import { runPush, type BriefingSlot } from '../src/lib/push/runner'
+import { generateNewsletter } from '../src/lib/digest'
 import {
-  digestSweep,
-  gatherStories,
-  generateNewsletter,
-  isCatchupDue,
-  isDue,
-  type DigestSubscriber,
-} from '../src/lib/digest'
-import { firebaseRead } from '../src/lib/firebase-server'
+  gatherFreshStories,
+  listDueDigestSubscribers,
+  runScheduledDigest,
+} from '../src/lib/scheduled-digest'
 import { buildBriefingPayload } from '../src/lib/push/briefing-payload'
 import { dropNearDuplicateTopics } from '../src/lib/push/story-dedup'
 import type { TopicArticle } from '../src/lib/news-aggregator'
 
 const ORIGIN = (process.env.NEXT_PUBLIC_SITE_URL || 'https://neutralwire.org').replace(/\/+$/, '')
-const ATTEMPT_SPACING_MS = 90 * 60 * 1000
 
 function envFlag(value: string | undefined): boolean {
   return ['1', 'true', 'yes', 'on'].includes(String(value || '').trim().toLowerCase())
@@ -58,22 +54,12 @@ function maskEmail(email: string): string {
 }
 
 async function runDigestDryRun(): Promise<{ due: number; printed: number }> {
-  const subscribers =
-    (await firebaseRead<Record<string, DigestSubscriber>>('digestSubscribers')) || {}
-  const now = new Date()
-  const due = Object.entries(subscribers).filter(
-    ([id, sub]) =>
-      id &&
-      sub?.email &&
-      sub.prefs?.enabled !== false &&
-      (!sub.lastAttemptAt || now.getTime() - sub.lastAttemptAt > ATTEMPT_SPACING_MS) &&
-      (isDue(sub, now) || isCatchupDue(sub, now)),
-  )
+  const due = await listDueDigestSubscribers()
   const batch = due.slice(0, 5)
   console.log(`[dry-run] digest due=${due.length} processing=${batch.length} (cap 5)`)
   let printed = 0
   for (const [accountId, sub] of batch) {
-    const stories = await gatherStories(accountId, { excludeSent: true })
+    const stories = await gatherFreshStories(accountId)
     if (stories.length === 0) {
       console.log(`[dry-run] digest to=${maskEmail(sub.email)} account=${accountId}: no stories`)
       continue
@@ -226,11 +212,10 @@ async function main(): Promise<void> {
         '[notifications] Skipped digest: RESEND_API_KEY is not set. Add it as an Actions secret.',
       )
     } else {
-      const res = await digestSweep({
+      const res = await runScheduledDigest({
         catchup: true,
         cap: 5,
         trigger: 'github-actions',
-        excludeSent: true,
       })
       console.log(
         `[notifications] digest summary: due=${res.due} sent=${res.sent} outboxed=${res.outboxed}`,

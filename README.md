@@ -187,9 +187,32 @@ counter. To switch it on:
 Until this variable is set, `/stats` shows a clear notice and no numbers. The
 next 3-hourly build picks up the value. No server and no Vercel are needed.
 
+## Push and email digest scheduler
+
+Push briefings and the email digest run from `.github/workflows/notifications.yml`
+with `scripts/send-notifications.ts`, using the shared code in `src/lib`. No
+server route and no Vercel are needed.
+
+- **cron-job.org:** create one POST job to
+  `https://api.github.com/repos/rninej/NeutralWire/actions/workflows/notifications.yml/dispatches`
+  with headers `Authorization: Bearer <TOKEN>`,
+  `Accept: application/vnd.github+json`,
+  `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`, and body
+  `{"ref":"main","inputs":{"dry_run":"false","job":"all"}}`.
+- **Token:** a fine-grained GitHub token for `rninej/NeutralWire` only, with
+  repository permission **Actions: Read and write**.
+- **Dry run:** set `"dry_run":"true"` in the body, or run
+  `npx --yes tsx scripts/send-notifications.ts --dry-run` locally.
+- **Actions secrets for real sends:** `FIREBASE_SERVICE_ACCOUNT`,
+  `VAPID_PRIVATE_KEY` (web push) and `RESEND_API_KEY` (email digest). Optional
+  keys: `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`.
+- The workflow also has a 30-minute cron fallback and a manual
+  `workflow_dispatch` trigger. Duplicate triggers are safe: device slot marks,
+  global sent history and digest sent-history stop a story being sent twice.
+
 ## Operations
 
-- `/about` — sources, story grouping, outlet labels and the licence.
+- `/about` — sources, story groups, outlet labels and the licence.
 - `/extension` — install page for the browser extension.
 - `/stats` — public page-view counter (from GoatCounter).
 - `/privacy` — privacy policy.
