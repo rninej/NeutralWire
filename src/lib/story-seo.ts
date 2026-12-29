@@ -8,6 +8,7 @@ import { isUsefulSummary } from '@/lib/story-quality'
 import { plainSummaryText } from '@/lib/summary-sections'
 import { outletSlugForSource } from '@/lib/outlet-slugs'
 import { storyCardPath } from '@/lib/share-card'
+import { plural } from '@/lib/plural'
 import {
   SITE_URL,
   SITE_NAME,
@@ -33,6 +34,12 @@ function storyIso(ts?: number): string {
   return new Date(ts || Date.now()).toISOString()
 }
 
+/** Fallback meta/OG/JSON-LD description for stories without a useful summary. */
+export function storyCoverageDescription(topic: Pick<TopicArticle, 'articles'>): string {
+  const count = topic.articles?.length || 0
+  return `How ${count > 0 ? plural(count, 'outlet') : 'multiple outlets'} across the political spectrum cover this story.`
+}
+
 export function buildStoryMetadata(
   id: string,
   topic: TopicArticle & { archivedAt?: number },
@@ -42,7 +49,7 @@ export function buildStoryMetadata(
   const candidateSummary = plainSummaryText(storedSummary || topic.summary || '')
   const description =
     (isUsefulSummary(candidateSummary) ? candidateSummary : '').slice(0, 200) ||
-    `How ${topic.articles?.length || 'multiple'} outlets across the political spectrum cover this story.`
+    storyCoverageDescription(topic)
   const composite = new URL(ogImageForTopic(id), SITE_URL).toString()
   const card = new URL(storyCardPath(id), SITE_URL).toString()
   const images: Array<{ url: string; width: number; height: number }> = [
@@ -108,7 +115,7 @@ export function buildNewsArticleJsonLd(
     '@type': 'NewsArticle',
     headline: topic.title || 'Untitled story',
     description:
-      plainSummaryText(storedSummary || topic.summary || '') || undefined,
+      plainSummaryText(storedSummary || topic.summary || '') || storyCoverageDescription(topic),
     image,
     url: canonical,
     datePublished: storyIso(topic.firstSeen || topic.latestSeen),

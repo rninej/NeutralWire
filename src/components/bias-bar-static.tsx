@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils'
+import { plural } from '@/lib/plural'
 
 interface StaticBiasBarProps {
   left: number
@@ -26,9 +27,9 @@ export function StaticBiasBar({
   const rPct = total === 0 ? 0 : Math.round((right / total) * 100)
 
   const segs = [
-    { pct: lPct, count: left, fill: 'bg-blue-500', title: `Left: ${lPct}% (${left} sources)` },
-    { pct: cPct, count: center, fill: 'bg-zinc-500', title: `Center: ${cPct}% (${center} sources)` },
-    { pct: rPct, count: right, fill: 'bg-red-500', title: `Right: ${rPct}% (${right} sources)` },
+    { pct: lPct, count: left, fill: 'bg-blue-500', title: `Left: ${lPct}% (${plural(left, 'source')})` },
+    { pct: cPct, count: center, fill: 'bg-zinc-500', title: `Center: ${cPct}% (${plural(center, 'source')})` },
+    { pct: rPct, count: right, fill: 'bg-red-500', title: `Right: ${rPct}% (${plural(right, 'source')})` },
   ]
   const firstIdx = segs.findIndex((s) => s.pct > 0)
   const lastIdx = segs.reduce((acc, s, i) => (s.pct > 0 ? i : acc), -1)

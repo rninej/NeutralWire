@@ -22,12 +22,13 @@
 
 import { useEffect } from 'react'
 import { Analytics } from '@vercel/analytics/react'
-import { goatCounterCode } from '@/lib/goatcounter'
+import { goatCounterCode, isGoatCounterExcludedPath } from '@/lib/goatcounter'
 
 export function GatedAnalytics() {
   useEffect(() => {
     const code = goatCounterCode()
     if (!code) return
+    if (isGoatCounterExcludedPath(window.location.pathname)) return
     if (document.querySelector('script[data-goatcounter]')) return
     const script = document.createElement('script')
     script.async = true

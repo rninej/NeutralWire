@@ -12,6 +12,8 @@ import { StaticBiasBar } from '@/components/bias-bar-static'
 import { StorySummaryStatic } from '@/components/story-summary-static'
 import { ShareButtons } from '@/components/share-buttons'
 import { StarOnGitHub } from '@/components/star-on-github'
+import { GoatCounterScript } from '@/components/goatcounter-script'
+import { plural } from '@/lib/plural'
 import { storyShareUrl } from '@/lib/share'
 import {
   buildNewsArticleJsonLd,
@@ -257,7 +259,7 @@ export default async function StoryPage({ params }: StoryProps) {
             <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
             <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" />
             <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-            {articleCount} {articleCount === 1 ? 'outlet' : 'outlets'} · one story
+            {plural(articleCount, 'outlet')} · one story
           </span>
           {firstSeen ? (
             <time
@@ -297,13 +299,13 @@ export default async function StoryPage({ params }: StoryProps) {
           {latestSeen && latestSeen !== firstSeen ? (
             <time dateTime={iso(latestSeen)}>· updated {utcDate(latestSeen)}</time>
           ) : null}
-          <span>· {articleCount} {articleCount === 1 ? 'outlet' : 'outlets'}</span>
+          <span>· {plural(articleCount, 'outlet')}</span>
         </div>
 
         {/* Why this story + how the lean labels work */}
         <p className="mt-3 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
           <strong className="text-foreground">Why this story:</strong>{' '}
-          {articleCount} {articleCount === 1 ? 'outlet' : 'outlets'} covered it
+          {plural(articleCount, 'outlet')} covered it
           {leanCounts.left + leanCounts.center + leanCounts.right > 0
             ? ` (${leanCounts.left} left, ${leanCounts.center} centre, ${leanCounts.right} right)`
             : ''}
@@ -350,7 +352,7 @@ export default async function StoryPage({ params }: StoryProps) {
               How each side frames it
             </h2>
             <span className="text-xs text-muted-foreground">
-              {articleCount} {articleCount === 1 ? 'outlet' : 'outlets'}
+              {plural(articleCount, 'outlet')}
             </span>
           </div>
 
@@ -519,8 +521,7 @@ export default async function StoryPage({ params }: StoryProps) {
           />
           <p className="text-sm font-bold tracking-tight">{SITE_NAME}</p>
           <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
-            Aggregated from {articleCount}{' '}
-            {articleCount === 1 ? 'outlet' : 'outlets'} across
+            Aggregated from {plural(articleCount, 'outlet')} across
             the political spectrum. Headlines stay the property of their
             publishers — links go straight to the source.
           </p>
@@ -532,6 +533,7 @@ export default async function StoryPage({ params }: StoryProps) {
           </nav>
         </div>
       </footer>
+      <GoatCounterScript />
     </div>
   )
 }
