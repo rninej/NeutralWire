@@ -91,6 +91,42 @@ function postprocess() {
   // Do not let GitHub Pages run Jekyll over _next/.
   fs.writeFileSync(path.join(OUT, '.nojekyll'), '')
 
+  // Point every exported HTML page's manifest link at /manifest.webmanifest.
+  for (const f of walkFiles(OUT)) {
+    if (!f.rel.endsWith('.html')) continue
+    const html = fs.readFileSync(f.full, 'utf8')
+    if (html.includes('href="/manifest.json"')) {
+      fs.writeFileSync(f.full, html.replaceAll('href="/manifest.json"', 'href="/manifest.webmanifest"'))
+    }
+  }
+
+  // PWA files must survive into the static export.
+  const manifestPath = path.join(OUT, 'manifest.webmanifest')
+  if (!fs.existsSync(manifestPath)) {
+    throw new Error('out/manifest.webmanifest is missing from the static export')
+  }
+  const webManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+  if (
+    webManifest.name !== 'NeutralWire' ||
+    webManifest.short_name !== 'NeutralWire' ||
+    webManifest.start_url !== '/' ||
+    webManifest.display !== 'standalone' ||
+    typeof webManifest.theme_color !== 'string' ||
+    !Array.isArray(webManifest.icons) ||
+    !webManifest.icons.some((icon) => icon.sizes === '192x192') ||
+    !webManifest.icons.some((icon) => icon.sizes === '512x512')
+  ) {
+    throw new Error('out/manifest.webmanifest is missing required PWA fields')
+  }
+  if (!fs.existsSync(path.join(OUT, 'sw.js'))) {
+    throw new Error('out/sw.js is missing from the static export')
+  }
+  for (const icon of ['icon-192.png', 'icon-512.png']) {
+    if (!fs.existsSync(path.join(OUT, icon))) {
+      throw new Error(`out/${icon} is missing from the static export`)
+    }
+  }
+
   const finalFiles = walkFiles(OUT)
   const totalBytes = finalFiles.reduce((sum, f) => sum + f.size, 0)
   const mib = (totalBytes / (1024 * 1024)).toFixed(1)
