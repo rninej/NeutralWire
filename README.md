@@ -53,6 +53,8 @@ The site's open data is free to reuse under CC BY 4.0. The code is under MIT.
   is a free static app that searches the stories and shows each story's left,
   centre and right outlets.
 
+Cite this dataset: Jain, Arnav (2026). NeutralWire open data: outlet left, centre and right labels with story coverage (December 2026). [Zenodo](https://zenodo.org/records/25737933). https://doi.org/10.5281/zenodo.25737933 (CC BY 4.0)
+
 ## How it works
 
 1. News is collected from public sources (GDELT, RSS feeds, news APIs).
