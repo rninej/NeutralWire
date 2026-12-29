@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/no-prefetch-link'
 import type { Metadata } from 'next'
 import { SITE_NAME } from '@/lib/site'
 

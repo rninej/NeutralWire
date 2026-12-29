@@ -1,17 +1,48 @@
 'use client'
 
-import type { ComponentProps } from 'react'
-import NextLink from 'next/dist/client/link'
+import { forwardRef } from 'react'
+import type { AnchorHTMLAttributes, ReactNode } from 'react'
 
-type NextLinkProps = ComponentProps<typeof NextLink>
-
-/**
- * Static export has no RSC payload files, so router prefetch requests would
- * return 404. Default every app link to prefetch={false}; callers can still
- * pass prefetch={true} if the prefetch path is available again later.
- */
-export default function Link({ prefetch, ...props }: NextLinkProps) {
-  return <NextLink prefetch={prefetch ?? false} {...props} />
+type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & {
+  href: string
+  children?: ReactNode
+  // Next Link routing props are accepted but not used: the static export
+  // has no RSC payload files, so every link is a normal full-page anchor.
+  prefetch?: boolean | null | 'auto'
+  replace?: boolean
+  scroll?: boolean
+  shallow?: boolean
+  passHref?: boolean
+  legacyBehavior?: boolean
+  locale?: string | false
+  as?: string
+  onNavigate?: (event: { preventDefault: () => void }) => void
 }
 
-export { useLinkStatus } from 'next/dist/client/link'
+/**
+ * Static export replacement for next/link. It renders a plain anchor, so the
+ * browser never sends RSC prefetch requests for files that do not exist.
+ */
+const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
+  {
+    prefetch: _prefetch,
+    replace: _replace,
+    scroll: _scroll,
+    shallow: _shallow,
+    passHref: _passHref,
+    legacyBehavior: _legacyBehavior,
+    locale: _locale,
+    as: _as,
+    onNavigate: _onNavigate,
+    ...props
+  },
+  ref,
+) {
+  return <a ref={ref} {...props} />
+})
+
+export default Link
+
+export function useLinkStatus() {
+  return { pending: false }
+}

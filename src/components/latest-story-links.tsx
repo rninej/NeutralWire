@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/no-prefetch-link'
 import { readTopStories } from '@/lib/top-stories-data'
 import { readStoryPageCount } from '@/lib/all-stories-data'
 import {

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/no-prefetch-link'
 import { ArrowLeft, ShieldCheck } from 'lucide-react'
 import { StatsCounter } from '@/components/stats-counter'
 import { goatCounterCode } from '@/lib/goatcounter'
