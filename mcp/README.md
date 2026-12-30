@@ -30,55 +30,36 @@ errors and unknown ids return a clear message and never crash the server.
 
 ## Setup
 
-### Run from a clone (recommended today)
+One-line run from GitHub, no clone and no npm publish needed:
 
 ```bash
-git clone https://github.com/rninej/NeutralWire.git
-cd NeutralWire
-node mcp/server.mjs --help
+npx -y github:rninej/NeutralWire
 ```
 
-Use the absolute path to `mcp/server.mjs` in the config below.
+### Copy-paste install
 
-### Run with npx (repo package, no npm publish needed)
+**Cursor** — add to `~/.cursor/mcp.json` (or `.cursor/mcp.json` in one project):
 
-```bash
-npx -y github:rninej/NeutralWire --help
+```json
+{
+  "mcpServers": {
+    "neutralwire": {
+      "command": "npx",
+      "args": ["-y", "github:rninej/NeutralWire"]
+    }
+  }
+}
 ```
 
-`npx neutralwire-mcp` works after the `mcp/` package is published to npm.
-That is not done yet. The server itself is in `mcp/` and has no dependencies;
-the `npx github:` route uses the repository package, so it installs the site
-dependencies too and is slower than running the file from a clone.
-
-### Claude Code
+**Claude Code** — one command:
 
 ```bash
-# From a clone
-claude mcp add neutralwire -- node /absolute/path/to/NeutralWire/mcp/server.mjs
-
-# Or from GitHub with npx
 claude mcp add neutralwire -- npx -y github:rninej/NeutralWire
 ```
 
-Check it:
+Check it with `claude mcp list` or `claude mcp get neutralwire`.
 
-```bash
-claude mcp list
-claude mcp get neutralwire
-```
-
-### Codex
-
-Add this to `~/.codex/config.toml`:
-
-```toml
-[mcp_servers.neutralwire]
-command = "node"
-args = ["/absolute/path/to/NeutralWire/mcp/server.mjs"]
-```
-
-Or with npx:
+**Codex** — add to `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.neutralwire]
@@ -86,23 +67,19 @@ command = "npx"
 args = ["-y", "github:rninej/NeutralWire"]
 ```
 
-### Cursor
+### Run from a clone (faster than npx)
 
-Create `.cursor/mcp.json` in the project, or `~/.cursor/mcp.json` for all
-projects:
-
-```json
-{
-  "mcpServers": {
-    "neutralwire": {
-      "command": "node",
-      "args": ["/absolute/path/to/NeutralWire/mcp/server.mjs"]
-    }
-  }
-}
+```bash
+git clone https://github.com/rninej/NeutralWire.git
+cd NeutralWire
+node mcp/server.mjs --help
 ```
 
-With npx, use `"command": "npx"` and `"args": ["-y", "github:rninej/NeutralWire"]`.
+Use the absolute path to `mcp/server.mjs` if you prefer a local command
+(`"command": "node"`, `"args": ["/absolute/path/to/NeutralWire/mcp/server.mjs"]`).
+The `npx github:` route installs the site dependencies too, so it is slower.
+`npx neutralwire-mcp` works after the `mcp/` package is published to npm.
+That is not done yet.
 
 ### Agent skill
 
@@ -119,6 +96,25 @@ Set `NEUTRALWIRE_BASE_URL` to use a local build or a mirror:
 ```bash
 NEUTRALWIRE_BASE_URL=http://localhost:3000 node mcp/server.mjs
 ```
+
+## Where it is listed
+
+- **Official MCP Registry**: `server.json` is at the repository root for
+  `io.github.rninej/neutralwire`. Publishing waits for the `neutralwire-mcp`
+  npm package, because the registry accepts npm, PyPI, NuGet, Cargo, OCI or
+  MCPB packages, not a GitHub-run command. `mcp/package.json` has the matching
+  `mcpName` field. No listing URL exists yet.
+- **Glama**: `glama.json` at the repository root names `rninej` as maintainer.
+  Submit at [glama.ai/mcp/servers](https://glama.ai/mcp/servers) with the
+  GitHub repository URL, a display name and a short description. Claiming is
+  free and self-serve with a Glama account.
+- **Smithery**: `smithery.yaml` at the repository root starts the server with
+  `node mcp/server.mjs`. Smithery shut down its accounts, CLI and proxy on
+  31 October 2026 and is now a public registry powered by Arcade with a
+  curated set of verified servers. No open self-serve submit form was found.
+
+No paid listing is used anywhere. Internal submission notes are in
+`mcp/SUBMIT.md`.
 
 ## Example prompts
 

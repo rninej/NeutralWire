@@ -1,0 +1,32 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.rninej/neutralwire",
+  "title": "NeutralWire",
+  "description": "Compare left, centre and right news coverage, outlet bias labels and blindspots.",
+  "websiteUrl": "https://neutralwire.org",
+  "repository": {
+    "url": "https://github.com/rninej/NeutralWire",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "neutralwire-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "NEUTRALWIRE_BASE_URL",
+          "description": "Optional base URL for NeutralWire data. Default: https://neutralwire.org",
+          "isRequired": false,
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}
