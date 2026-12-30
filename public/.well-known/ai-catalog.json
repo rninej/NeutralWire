@@ -1,0 +1,62 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "NeutralWire",
+    "identifier": "https://neutralwire.org",
+    "documentationUrl": "https://neutralwire.org/method/"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:neutralwire.org:neutralwire:mcp",
+      "displayName": "NeutralWire",
+      "description": "Search news stories, compare left, centre and right coverage, check outlet bias ratings, and find blind spots. Bias ratings follow https://neutralwire.org/method/.",
+      "type": "application/mcp-server+json",
+      "version": "0.1.0",
+      "tags": ["news", "media-bias", "journalism", "search", "mcp"],
+      "publisher": {
+        "identifier": "https://neutralwire.org",
+        "displayName": "NeutralWire"
+      },
+      "extensions": {
+        "https://ai-catalog.org/extensions/metadata": {
+          "methodologyUrl": "https://neutralwire.org/method/",
+          "repositoryUrl": "https://github.com/rninej/NeutralWire"
+        }
+      },
+      "data": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "io.github.rninej/neutralwire",
+        "title": "NeutralWire",
+        "description": "Search news stories, compare left, centre and right coverage, and check outlet bias and blind spots.",
+        "version": "0.1.0",
+        "websiteUrl": "https://neutralwire.org",
+        "repository": {
+          "url": "https://github.com/rninej/NeutralWire",
+          "source": "github",
+          "subfolder": "mcp"
+        },
+        "packages": [
+          {
+            "registryType": "github",
+            "registryBaseUrl": "https://github.com",
+            "identifier": "rninej/NeutralWire",
+            "version": "0.1.0",
+            "runtimeHint": "node",
+            "packageArguments": [
+              {
+                "type": "positional",
+                "value": "mcp/server.mjs"
+              }
+            ],
+            "transport": {
+              "type": "stdio"
+            }
+          }
+        ],
+        "_meta": {
+          "org.neutralwire/method": "https://neutralwire.org/method/"
+        }
+      }
+    }
+  ]
+}
