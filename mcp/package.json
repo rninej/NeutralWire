@@ -1,8 +1,14 @@
 {
   "name": "neutralwire-mcp",
   "version": "0.1.0",
+  "mcpName": "io.github.rninej/neutralwire",
   "description": "Local MCP server for NeutralWire: compare left, centre and right news coverage, look up outlet bias labels and find blindspots. No API key, no tracking.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rninej/NeutralWire.git",
+    "directory": "mcp"
+  },
   "type": "module",
   "bin": {
     "neutralwire-mcp": "./server.mjs"
