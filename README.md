@@ -78,6 +78,22 @@ nothing to serve. Features that need a server (accounts, web push, AI
 summaries, custom topics) only run in a self-hosted deployment with the
 secrets set. Visit counts work on the static site through GoatCounter.
 
+## AI agents: MCP server and skill
+
+A local MCP server and an agent skill let Claude Code, Codex, Cursor and other
+AI agents ask NeutralWire about news coverage and bias. The server is stdio,
+has no dependencies and needs no API key. It reads the site's static JSON.
+
+- [mcp/README.md](mcp/README.md) — tools, copy-paste setup for Claude Code,
+  Codex and Cursor, and example prompts.
+- [skill/neutralwire/SKILL.md](skill/neutralwire/SKILL.md) — agent skill file.
+- Quick start: `claude mcp add neutralwire -- node /path/to/NeutralWire/mcp/server.mjs`
+  or `claude mcp add neutralwire -- npx -y github:rninej/NeutralWire`.
+- Tools: `find_story`, `compare_coverage`, `outlet_bias`, `blindspots`.
+
+Bias labels are NeutralWire's own ratings; read
+[neutralwire.org/method](https://neutralwire.org/method/).
+
 ## Browser extension
 
 Read any news article on the web and see how left, centre and right outlets

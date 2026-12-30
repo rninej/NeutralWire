@@ -3,7 +3,11 @@
   "version": "1.4.0",
   "private": true,
   "license": "MIT",
+  "bin": {
+    "neutralwire-mcp": "mcp/server.mjs"
+  },
   "scripts": {
+    "mcp": "node mcp/server.mjs",
     "dev": "next dev -p 3000 2>&1 | tee dev.log",
     "build": "next build && node scripts/postbuild.mjs",
     "build:pages": "node scripts/build-static-pages.mjs",
