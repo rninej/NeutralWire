@@ -1,0 +1,31 @@
+name: Apply MCP payload
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: mcp-server
+          fetch-depth: 0
+      - name: Apply payload
+        run: |
+          curl -fsSL "${{ inputs.url }}" -o /tmp/payload.tar.xz
+          tar -xJf /tmp/payload.tar.xz -C .
+          chmod +x mcp/server.mjs
+          git config user.name "rninej"
+          git config user.email "rninej@users.noreply.github.com"
+          git rm --quiet .github/workflows/mcp-payload.yml
+          git add -A
+          git commit -m "Add NeutralWire MCP server and agent skill"
+          git push origin HEAD:mcp-server
