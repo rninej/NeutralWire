@@ -1,4 +1,6 @@
 # NeutralWire: guida rapida (Italiano)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-rninej-neutralwire-aa224412/badge.svg)](https://www.tensorblock.co/mcp/servers/github-rninej-neutralwire-aa224412)
+
 
 > Questa pagina è una guida rapida. Per la documentazione completa, consulta il [README principale](../README.md) (in inglese).
 
