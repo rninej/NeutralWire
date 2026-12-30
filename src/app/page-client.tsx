@@ -3334,6 +3334,9 @@ export default function Home({
           <a href="/media-bias-chart" className="hover:underline">
             Media bias chart
           </a>
+          <Link href="/cite" className="hover:underline">
+            How to cite
+          </Link>
         </div>
       </motion.footer>
 

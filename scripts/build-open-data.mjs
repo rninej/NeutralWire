@@ -19,6 +19,7 @@ import { buildOutletStoriesIndex } from '../src/lib/outlet-stories-core.mjs'
 import { buildOutletSlugLookupFromOutlets } from '../src/lib/outlet-slugs-core.mjs'
 import { buildFeedCatalog } from '../src/lib/feeds-core.mjs'
 import { buildHubCatalog } from '../src/lib/hubs-core.mjs'
+import { writeLlmsFiles } from './build-llms.mjs'
 
 const ROOT = process.cwd()
 const DATA_DIR = path.join(ROOT, 'public', 'data')
@@ -249,6 +250,11 @@ function main() {
     `[open-data] wrote ${feeds.outlets.length} outlet feeds, ${hubs.countryFeeds.length} country feeds, ${feeds.pairs.length} compare pair feeds, ${feeds.dates.length} date feeds and ${feeds.weeks.length} weekly feeds to public/data/feeds.json (${(
       fs.statSync(feedsFile).size / 1024
     ).toFixed(0)} KB)`,
+  )
+
+  const llms = writeLlmsFiles(ROOT)
+  console.log(
+    `[open-data] wrote public/llms.txt and public/llms-full.txt for ${llms.stories} stories and ${llms.outlets} outlets`,
   )
 }
 

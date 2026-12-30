@@ -186,6 +186,13 @@ export default function DataPage() {
         <code>Source: NeutralWire (neutralwire.org)</code>
       </pre>
       <P>
+        More one-line examples and the licence terms are on the{' '}
+        <Link href="/cite" className="underline">
+          how to cite page
+        </Link>
+        .
+      </P>
+      <P>
         A link back to{' '}
         <a href="/" className="underline">
           neutralwire.org

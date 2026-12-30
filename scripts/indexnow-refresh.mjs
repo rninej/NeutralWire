@@ -183,6 +183,15 @@ if (fs.existsSync(path.join(ROOT, 'out', 'method', 'index.html'))) {
   urls.add(`${ORIGIN}/method`)
 }
 
+// The citation page and the two LLM guide files are static output too.
+for (const [rel, pathname] of [
+  ['out/cite/index.html', '/cite'],
+  ['out/llms.txt', '/llms.txt'],
+  ['out/llms-full.txt', '/llms-full.txt'],
+]) {
+  if (fs.existsSync(path.join(ROOT, rel))) urls.add(`${ORIGIN}${pathname}`)
+}
+
 // Country and topic hubs are static output. Add both indexes and every hub
 // page so a new or changed hub is pinged after each refresh.
 for (const [dirName, indexName, prefix] of [
