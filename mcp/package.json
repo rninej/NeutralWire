@@ -1,0 +1,29 @@
+{
+  "name": "neutralwire-mcp",
+  "version": "0.1.0",
+  "description": "Local MCP server for NeutralWire: compare left, centre and right news coverage, look up outlet bias labels and find blindspots. No API key, no tracking.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "neutralwire-mcp": "./server.mjs"
+  },
+  "main": "./server.mjs",
+  "files": [
+    "server.mjs",
+    "lib",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "news",
+    "media-bias",
+    "neutralwire"
+  ]
+}
