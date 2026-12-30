@@ -1,4 +1,6 @@
 # NeutralWire (한국어)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-rninej-neutralwire-aa224412/badge.svg)](https://www.tensorblock.co/mcp/servers/github-rninej-neutralwire-aa224412)
+
 
 **진보·중도·보수 언론이 같은 뉴스를 어떻게 다루는지 나란히 비교해 보세요.**
 

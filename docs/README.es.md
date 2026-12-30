@@ -1,4 +1,6 @@
 # NeutralWire (Español)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-rninej-neutralwire-aa224412/badge.svg)](https://www.tensorblock.co/mcp/servers/github-rninej-neutralwire-aa224412)
+
 
 **Mira cómo los medios de izquierda, centro y derecha informan sobre la misma historia, uno al lado del otro.**
 

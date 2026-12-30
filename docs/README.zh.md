@@ -1,4 +1,6 @@
 # NeutralWire (简体中文)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-rninej-neutralwire-aa224412/badge.svg)](https://www.tensorblock.co/mcp/servers/github-rninej-neutralwire-aa224412)
+
 
 **并排对比左翼、中间派和右翼媒体如何报道同一则新闻。**
 

@@ -1,4 +1,6 @@
 # NeutralWire MCP server
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-rninej-neutralwire-aa224412/badge.svg)](https://www.tensorblock.co/mcp/servers/github-rninej-neutralwire-aa224412)
+
 
 A local [MCP](https://modelcontextprotocol.io/) server for Claude Code, Codex,
 Cursor and other AI agents. It reads NeutralWire's public static JSON from

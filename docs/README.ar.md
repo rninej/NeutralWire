@@ -1,4 +1,6 @@
 # NeutralWire (العربية)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-rninej-neutralwire-aa224412/badge.svg)](https://www.tensorblock.co/mcp/servers/github-rninej-neutralwire-aa224412)
+
 
 **شاهد كيف تعرض وسائل الإعلام اليسارية والوسطية واليمينية القصة نفسها — جنباً إلى جنب.**
 

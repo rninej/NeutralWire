@@ -1,4 +1,6 @@
 # NeutralWire（日本語）
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-rninej-neutralwire-aa224412/badge.svg)](https://www.tensorblock.co/mcp/servers/github-rninej-neutralwire-aa224412)
+
 
 **同じニュースを、左派・中道・右派のメディアがどう伝えるか、並べて比べられます。**
 

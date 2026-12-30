@@ -8,6 +8,8 @@ Translations: [العربية](docs/README.ar.md) · [Deutsch](docs/README.de.md
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![CI](https://github.com/rninej/NeutralWire/actions/workflows/ci.yml/badge.svg)](https://github.com/rninej/NeutralWire/actions/workflows/ci.yml)
 [![Listed on Open Source Alternative](https://img.shields.io/badge/listed%20on-opensourcealternative.dev-1f6f43)](https://opensourcealternative.dev/)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-rninej-neutralwire-aa224412/badge.svg)](https://www.tensorblock.co/mcp/servers/github-rninej-neutralwire-aa224412)
+
 
 NeutralWire groups the day's news into stories. For each story, it shows how
 left-leaning, centre and right-leaning outlets cover it, with a lean
