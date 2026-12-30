@@ -1,0 +1,29 @@
+name: Apply MCP list payload
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: mcp-directories
+          fetch-depth: 0
+      - name: Apply payload
+        run: |
+          curl -fsSL "${{ inputs.url }}" -o /tmp/payload.tar.xz
+          tar -xJf /tmp/payload.tar.xz -C .
+          git config user.name "rninej"
+          git config user.email "rninej@users.noreply.github.com"
+          git add -A
+          git commit -m "Add MCP directory listing files and submission notes"
+          git push origin HEAD:mcp-directories
