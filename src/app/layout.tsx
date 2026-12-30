@@ -6,6 +6,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { SecretScreenRecorder } from "@/components/secret-screen-recorder";
 import { GatedAnalytics } from "@/components/analytics-gated";
+import { serializeSiteOrganizationJsonLd } from "@/lib/site-jsonld";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -206,6 +207,11 @@ export default function RootLayout({
             sometimes not include verification when generateMetadata in
             page.tsx returns its own metadata object). */}
         <meta name="google-site-verification" content="szdK3fkYGRu3DqBfWpi6i3JpPLhqFZUx8I22qqGSQJA" />
+        {/* Site-wide NewsMediaOrganization structured data (schema.org). */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeSiteOrganizationJsonLd() }}
+        />
         {/* iOS PWA: allow standalone display + push notifications */}
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />

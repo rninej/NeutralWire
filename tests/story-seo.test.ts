@@ -55,7 +55,15 @@ describe('story page SEO', () => {
       '@type': 'ImageObject',
       url: 'https://neutralwire.org/icon-512.png',
     })
-    expect(ld.author).toBeUndefined()
+    expect(ld.author).toEqual({
+      '@type': 'Organization',
+      name: 'NeutralWire',
+      url: 'https://neutralwire.org',
+    })
+    expect(ld.about).toContainEqual({
+      '@type': 'Thing',
+      name: 'Known story title across left, centre and right',
+    })
     expect(ld.isAccessibleForFree).toBe(true)
     expect(ld.mentions).toEqual([
       {

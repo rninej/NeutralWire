@@ -34,6 +34,28 @@ function storyIso(ts?: number): string {
   return new Date(ts || Date.now()).toISOString()
 }
 
+const CATEGORY_LABELS: Record<string, string> = {
+  world: 'World',
+  politics: 'Politics',
+  business: 'Business',
+  technology: 'Technology',
+  science: 'Science',
+  health: 'Health',
+  sports: 'Sports',
+}
+
+/** Human label for the story's section, when the articles carry a category. */
+function storyCategoryLabel(topic: Pick<TopicArticle, 'articles'>): string | null {
+  for (const article of topic.articles || []) {
+    const raw = typeof article?.category === 'string' ? article.category.trim().toLowerCase() : ''
+    if (!raw || raw === 'top' || raw === 'relevant' || raw === 'mycountry' || raw === 'blindspots') {
+      continue
+    }
+    return CATEGORY_LABELS[raw] || raw.charAt(0).toUpperCase() + raw.slice(1)
+  }
+  return null
+}
+
 /** Fallback meta/OG/JSON-LD description for stories without a useful summary. */
 export function storyCoverageDescription(topic: Pick<TopicArticle, 'articles'>): string {
   const count = topic.articles?.length || 0
@@ -113,6 +135,11 @@ export function buildNewsArticleJsonLd(
     if (mentions.length >= 12) break
   }
 
+  const categoryLabel = storyCategoryLabel(topic)
+  const about: Array<{ '@type': 'Thing'; name: string }> = []
+  if (categoryLabel) about.push({ '@type': 'Thing', name: categoryLabel })
+  if (topic.title) about.push({ '@type': 'Thing', name: topic.title })
+
   const ld: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'NewsArticle',
@@ -123,6 +150,11 @@ export function buildNewsArticleJsonLd(
     url: canonical,
     datePublished: storyIso(topic.firstSeen || topic.latestSeen),
     dateModified: storyIso(topic.latestSeen || topic.firstSeen),
+    author: {
+      '@type': 'Organization',
+      name: SITE_NAME,
+      url: SITE_URL,
+    },
     publisher: {
       '@type': 'NewsMediaOrganization',
       name: SITE_NAME,
@@ -130,10 +162,12 @@ export function buildNewsArticleJsonLd(
       logo: { '@type': 'ImageObject', url: SITE_LOGO_URL },
     },
     mainEntityOfPage: { '@type': 'WebPage', '@id': canonical },
+    about,
     mentions,
     isBasedOn: (topic.articles || []).slice(0, 12).map((a) => a.link),
     isAccessibleForFree: true,
   }
+  if (categoryLabel) ld.articleSection = categoryLabel
   // Escape "<" so the payload can never close its own <script> tag.
   return JSON.stringify(ld).replace(/</g, '\\u003c')
 }

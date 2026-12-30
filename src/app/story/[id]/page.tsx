@@ -635,6 +635,7 @@ export default async function StoryPage({ params }: StoryProps) {
             <a href="/compare" className="hover:underline">Compare</a>
             <a href="/media-bias-chart" className="hover:underline">Media bias chart</a>
             <a href="/method" className="hover:underline">How we count</a>
+            <a href="/cite" className="hover:underline">How to cite</a>
             <StarOnGitHub />
           </nav>
         </div>

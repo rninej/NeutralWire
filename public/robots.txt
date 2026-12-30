@@ -41,30 +41,64 @@ Disallow: /extension/
 Allow: /feed/
 Allow: /feeds/
 
-# AI crawlers / scrapers (BLOCKED — they waste CPU without contributing
-# to real user traffic. Each request costs ~1-2ms middleware + full
-# function CPU for uncached pages.)
+# AI answer engines and assistants (ALLOWED — NeutralWire publishes an
+# llms.txt guide and open data so these tools can find, understand and
+# cite the site. The site is static on GitHub Pages, so reads cost no
+# server function time.)
+# LLM guide: https://neutralwire.org/llms.txt
 User-agent: GPTBot
-Disallow: /
+Allow: /
+Disallow: /extension/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /extension/
 
 User-agent: ChatGPT-User
-Disallow: /
-
-User-agent: CCBot
-Disallow: /
+Allow: /
+Disallow: /extension/
 
 User-agent: ClaudeBot
-Disallow: /
+Allow: /
+Disallow: /extension/
 
 User-agent: Claude-Web
-Disallow: /
+Allow: /
+Disallow: /extension/
 
 User-agent: anthropic-ai
-Disallow: /
+Allow: /
+Disallow: /extension/
 
 User-agent: PerplexityBot
-Disallow: /
+Allow: /
+Disallow: /extension/
 
+User-agent: Perplexity-User
+Allow: /
+Disallow: /extension/
+
+User-agent: CCBot
+Allow: /
+Disallow: /extension/
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /extension/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /extension/
+
+User-agent: cohere-ai
+Allow: /
+Disallow: /extension/
+
+User-agent: AI2Bot
+Allow: /
+Disallow: /extension/
+
+# AI dataset scrapers that do not send readers (still blocked).
 User-agent: Bytespider
 Disallow: /
 

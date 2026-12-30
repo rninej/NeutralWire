@@ -24,6 +24,7 @@ import {
   verifyStoryExportAssets,
 } from './home-assets.mjs'
 import { verifyExtensionExportAssets } from './extension-assets.mjs'
+import { writeLlmsFiles } from './build-llms.mjs'
 import { validateRssXml, validateOpmlCatalog } from '../src/lib/feeds-core.mjs'
 import { auditPageHtml } from '../src/lib/a11y-audit.mjs'
 import { checkSiteLinks } from './check-links.mjs'
@@ -651,6 +652,33 @@ function postprocess() {
   }
   console.log('[pages-build] verified /method page and sitemap entry')
 
+  // Citation page and the two LLM guide files (llms.txt, llms-full.txt).
+  const citePath = path.join(OUT, 'cite', 'index.html')
+  if (!fs.existsSync(citePath)) {
+    throw new Error('out/cite/index.html is missing from the static export')
+  }
+  const citeHtml = fs.readFileSync(citePath, 'utf8')
+  if (!citeHtml.includes('data-cite=') || !citeHtml.includes('CC BY 4.0')) {
+    throw new Error('out/cite/index.html is missing the citation examples or licence')
+  }
+  for (const rel of ['llms.txt', 'llms-full.txt']) {
+    const file = path.join(OUT, rel)
+    if (!fs.existsSync(file)) {
+      throw new Error(`out/${rel} is missing from the static export`)
+    }
+    const text = fs.readFileSync(file, 'utf8')
+    if (!text.includes('https://neutralwire.org/api/v1/feed')) {
+      throw new Error(`out/${rel} is missing the data endpoints`)
+    }
+    if (!sitemapLocs.includes(`https://neutralwire.org/${rel}`)) {
+      throw new Error(`sitemap.xml is missing /${rel}`)
+    }
+  }
+  if (!sitemapLocs.includes('https://neutralwire.org/cite')) {
+    throw new Error('sitemap.xml is missing /cite')
+  }
+  console.log('[pages-build] verified /cite page, llms.txt, llms-full.txt and sitemap entries')
+
   // Every split markup element must carry whole-number shares that add to 100
   // (or 0/0/0 when there are no mentions). Fail the build on any bad split so
   // a deployment can never publish broken maths.
@@ -810,6 +838,10 @@ function main() {
     }
 
     fs.rmSync(OUT, { recursive: true, force: true })
+    const llms = writeLlmsFiles(ROOT)
+    console.log(
+      `[pages-build] refreshed llms.txt and llms-full.txt for ${llms.stories} stories and ${llms.outlets} outlets`,
+    )
     const build = spawnSync('npx', ['--yes', 'next', 'build'], {
       cwd: ROOT,
       stdio: 'inherit',

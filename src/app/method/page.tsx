@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
 import Link from '@/components/no-prefetch-link'
-import { ArrowLeft, Calculator, Scale } from 'lucide-react'
+import { ArrowLeft, Calculator, Layers, Scale } from 'lucide-react'
 import { readHubCatalog, type HubBase } from '@/lib/hubs-data'
 import { splitPercentages } from '@/lib/lean-split.mjs'
 import { SITE_NAME } from '@/lib/site'
+import { METHOD_FAQ_ITEMS, serializeMethodFaqJsonLd } from '@/lib/method-faq'
 
 export const dynamic = 'force-static'
 export const revalidate = false
@@ -215,6 +216,31 @@ export default function MethodPage() {
         rule so those three numbers also add to 100.
       </P>
 
+      <section
+        id="faq"
+        data-faq-block
+        aria-labelledby="faq-heading"
+        className="mt-10"
+      >
+        <h2
+          id="faq-heading"
+          className="mb-4 flex items-center gap-2.5 text-lg font-bold"
+        >
+          <Layers className="mt-0.5 h-5 w-5 shrink-0 text-foreground/70" aria-hidden />
+          Common questions
+        </h2>
+        <div className="space-y-4">
+          {METHOD_FAQ_ITEMS.map((item) => (
+            <div key={item.question} data-faq-item>
+              <h3 className="text-sm font-bold">{item.question}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                {item.answer}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <div className="mt-8 flex flex-wrap gap-3 text-sm">
         <Link
           href="/countries"
@@ -235,6 +261,12 @@ export default function MethodPage() {
           Daily reports
         </Link>
         <Link
+          href="/cite"
+          className="rounded-md border border-border px-3 py-2 font-medium hover:bg-muted"
+        >
+          How to cite
+        </Link>
+        <Link
           href="/"
           className="rounded-md bg-primary px-3 py-2 font-semibold text-primary-foreground hover:opacity-90"
         >
@@ -250,6 +282,12 @@ export default function MethodPage() {
           rounded shares add to 100.
         </span>
       </div>
+
+      <script
+        type="application/ld+json"
+        data-faq-jsonld=""
+        dangerouslySetInnerHTML={{ __html: serializeMethodFaqJsonLd() }}
+      />
     </div>
   )
 }

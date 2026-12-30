@@ -71,6 +71,24 @@ export function buildSitemapEntries(
     priority: 0.6,
   })
   entries.push({
+    url: `${base}/cite`,
+    lastModified: now,
+    changeFrequency: 'monthly',
+    priority: 0.6,
+  })
+  entries.push({
+    url: `${base}/llms.txt`,
+    lastModified: now,
+    changeFrequency: 'weekly',
+    priority: 0.4,
+  })
+  entries.push({
+    url: `${base}/llms-full.txt`,
+    lastModified: now,
+    changeFrequency: 'weekly',
+    priority: 0.4,
+  })
+  entries.push({
     url: `${base}/privacy`,
     changeFrequency: 'yearly',
     priority: 0.3,

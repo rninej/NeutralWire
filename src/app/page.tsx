@@ -117,6 +117,9 @@ export default async function HomePage() {
             <Link href="/method" className="hover:underline">
               How we count
             </Link>
+            <Link href="/cite" className="hover:underline">
+              How to cite
+            </Link>
             <Link href="/embed/docs" className="hover:underline">
               Embed widget
             </Link>
