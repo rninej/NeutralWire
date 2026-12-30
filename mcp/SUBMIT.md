@@ -42,7 +42,40 @@ free. We do not post anything public without Arnav's go-ahead.
 - Blocker: none technical. Arnav must click **Add MCP Server** while signed in.
   We do not submit publicly from here.
 
-## 3. Smithery
+## 3. PulseMCP
+
+- Directory: <https://pulsemcp.com/>
+- Submit page: <https://www.pulsemcp.com/submit> (a URL field plus reCAPTCHA;
+  no account or payment). Re-poll page after a change:
+  <https://www.pulsemcp.com/submit?repoll=1>.
+- Standard: AI Catalog (<https://ai-catalog.io/>). PulseMCP reads an AI
+  catalog, usually at `https://yourdomain.com/.well-known/ai-catalog.json`,
+  checks each MCP server in it, and re-polls for changes.
+- File in the repo: `public/.well-known/ai-catalog.json`, served at
+  <https://neutralwire.org/.well-known/ai-catalog.json> after deploy.
+- Entry: `application/mcp-server+json` with inline server data for the stdio
+  MCP server: `node mcp/server.mjs` from
+  <https://github.com/rninej/NeutralWire> (subfolder `mcp`). Publisher is
+  NeutralWire (<https://neutralwire.org>). Bias method link:
+  <https://neutralwire.org/method/>.
+- Auth / payment: free, no account. The submit form has a reCAPTCHA, so a
+  person must paste the catalog URL and click **Index me now** after deploy.
+- Blocker: live URL does not exist until the Pages deploy finishes. Then Arnav
+  submits the URL on the form.
+
+## 4. awesome-mcp-servers
+
+- List: <https://github.com/punkpeye/awesome-mcp-servers>
+- Rules: <https://github.com/punkpeye/awesome-mcp-servers/blob/main/CONTRIBUTING.md>
+- Section: **Search & Data Extraction** (the list has no News section).
+- Format: one line, repo link, Glama badge link, language and scope emoji
+  (`📇 ☁️`), short description. New entries are appended at the end of the
+  section.
+- Extra rule: PRs must include a Glama listing backlink, in the project README
+  or on the website. The root `README.md` now has the Glama badge/link.
+- Auth / payment: free GitHub account (`rninej`). Needs a fork and one PR.
+
+## 5. Smithery
 
 - Directory: <https://smithery.ai/servers>
 - Shutdown notice: <https://smithery.ai/future>

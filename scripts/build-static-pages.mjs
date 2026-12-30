@@ -214,6 +214,29 @@ function postprocess() {
     }
   }
 
+  // The AI Catalog for PulseMCP must survive into the static export unchanged.
+  const aiCatalogSourcePath = path.join(ROOT, 'public', '.well-known', 'ai-catalog.json')
+  const aiCatalogOutPath = path.join(OUT, '.well-known', 'ai-catalog.json')
+  if (!fs.existsSync(aiCatalogOutPath)) {
+    throw new Error('out/.well-known/ai-catalog.json is missing from the static export')
+  }
+  const aiCatalogSource = fs.readFileSync(aiCatalogSourcePath)
+  const aiCatalogOut = fs.readFileSync(aiCatalogOutPath)
+  if (!aiCatalogSource.equals(aiCatalogOut)) {
+    throw new Error(
+      'out/.well-known/ai-catalog.json does not match public/.well-known/ai-catalog.json',
+    )
+  }
+  const aiCatalog = JSON.parse(aiCatalogOut.toString('utf8'))
+  if (
+    aiCatalog.specVersion !== '1.0' ||
+    !Array.isArray(aiCatalog.entries) ||
+    aiCatalog.entries.length === 0
+  ) {
+    throw new Error('out/.well-known/ai-catalog.json is not a valid AI Catalog')
+  }
+  console.log('[pages-build] verified /.well-known/ai-catalog.json')
+
   const homeAssets = verifyHomeExportAssets(OUT)
   console.log(`[pages-build] verified ${homeAssets.checked} home JSON assets`)
   const categoryRooms = verifyHomeCategoryRooms(OUT)

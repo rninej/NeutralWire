@@ -90,6 +90,8 @@ has no dependencies and needs no API key. It reads the site's static JSON.
 - Quick start: `claude mcp add neutralwire -- node /path/to/NeutralWire/mcp/server.mjs`
   or `claude mcp add neutralwire -- npx -y github:rninej/NeutralWire`.
 - Tools: `find_story`, `compare_coverage`, `outlet_bias`, `blindspots`.
+- Glama listing: [glama.ai/mcp/servers/rninej/NeutralWire](https://glama.ai/mcp/servers/rninej/NeutralWire)
+  [![NeutralWire MCP server on Glama](https://glama.ai/mcp/servers/rninej/NeutralWire/badges/score.svg)](https://glama.ai/mcp/servers/rninej/NeutralWire)
 
 Bias labels are NeutralWire's own ratings; read
 [neutralwire.org/method](https://neutralwire.org/method/).

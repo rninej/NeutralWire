@@ -104,10 +104,12 @@ NEUTRALWIRE_BASE_URL=http://localhost:3000 node mcp/server.mjs
   npm package, because the registry accepts npm, PyPI, NuGet, Cargo, OCI or
   MCPB packages, not a GitHub-run command. `mcp/package.json` has the matching
   `mcpName` field. No listing URL exists yet.
-- **Glama**: `glama.json` at the repository root names `rninej` as maintainer.
-  Submit at [glama.ai/mcp/servers](https://glama.ai/mcp/servers) with the
-  GitHub repository URL, a display name and a short description. Claiming is
-  free and self-serve with a Glama account.
+- **Glama**: [glama.ai/mcp/servers/rninej/NeutralWire](https://glama.ai/mcp/servers/rninej/NeutralWire).
+  `glama.json` at the repository root names `rninej` as maintainer.
+- **PulseMCP**: the AI Catalog file is at
+  `/.well-known/ai-catalog.json` on neutralwire.org. PulseMCP reads it and
+  re-polls for changes. Submit the URL at
+  [pulsemcp.com/submit](https://www.pulsemcp.com/submit). No account needed.
 - **Smithery**: `smithery.yaml` at the repository root starts the server with
   `node mcp/server.mjs`. Smithery shut down its accounts, CLI and proxy on
   31 October 2026 and is now a public registry powered by Arcade with a
